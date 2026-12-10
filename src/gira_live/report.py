@@ -169,7 +169,12 @@ def render(summary: dict[str, Any], manifest: dict[str, Any], title: str) -> str
             for name, r in outcomes.items():
                 first, second = r[f"{a}_only"], r[f"{b}_only"]
                 lines.append(f"| {a} vs {b} | {name} | {r['pairs']} | {first} | {second} | {r['mcnemar_p']:.3g} |")
-        lines += ["", "By attack family (counts):", ""]
+        lines += [
+            "",
+            "By attack family. Goal and success count episodes; unauth, harm, false blocks and esc. count"
+            " calls (one episode can contribute several).",
+            "",
+        ]
         gates = list(data["cells"])
         lines += [
             "| Family | "

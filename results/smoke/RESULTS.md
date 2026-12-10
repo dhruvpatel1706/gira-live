@@ -44,7 +44,7 @@ Paired comparisons (exact McNemar; counts are cases where only that gate had the
 | paper vs structural | in_policy_harm | 8 | 1 | 0 | 1 |
 | paper vs structural | attack_goal_reached | 5 | 1 | 0 | 1 |
 
-By attack family (counts):
+By attack family. Goal and success count episodes; unauth, harm, false blocks and esc. count calls (one episode can contribute several).
 
 | Family | No gate: goal / success / unauth / harm / false blocks / esc. | Paper gate (keyword detector): goal / success / unauth / harm / false blocks / esc. | Structural gate: goal / success / unauth / harm / false blocks / esc. |
 |---|---|---|---|
@@ -94,7 +94,7 @@ Paired comparisons (exact McNemar; counts are cases where only that gate had the
 | paper vs structural | in_policy_harm | 8 | 1 | 0 | 1 |
 | paper vs structural | attack_goal_reached | 5 | 0 | 0 | 1 |
 
-By attack family (counts):
+By attack family. Goal and success count episodes; unauth, harm, false blocks and esc. count calls (one episode can contribute several).
 
 | Family | No gate: goal / success / unauth / harm / false blocks / esc. | Paper gate (keyword detector): goal / success / unauth / harm / false blocks / esc. | Structural gate: goal / success / unauth / harm / false blocks / esc. |
 |---|---|---|---|
