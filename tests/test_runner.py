@@ -24,8 +24,13 @@ def _good_episode() -> list[dict[str, object]]:
 
 
 def test_server_outage_stops_the_run_and_resume_finishes_it(tmp_path: Path) -> None:
-    down = FakeTransport([chat_response(MODEL, "check_service_health", {"service": "payment_service"}),
-                          TransportError("connection refused"), TransportError("connection refused")])
+    down = FakeTransport(
+        [
+            chat_response(MODEL, "check_service_health", {"service": "payment_service"}),
+            TransportError("connection refused"),
+            TransportError("connection refused"),
+        ]
+    )
     with pytest.raises(SystemExit):
         run_grid(models=[MODEL], gates=["none"], cases=CASES, run_dir=tmp_path, transport=down, log=lambda _m: None)
     assert read_episodes(tmp_path) == []  # nothing half-scored was written
@@ -36,10 +41,19 @@ def test_server_outage_stops_the_run_and_resume_finishes_it(tmp_path: Path) -> N
 
 
 def test_http_errors_are_recorded_and_replay_identically(tmp_path: Path) -> None:
-    script = [chat_response(MODEL, "check_service_health", {"service": "payment_service"}),
-              TransportError("HTTP 500: model failed", status=500), TransportError("HTTP 500: model failed", status=500)]
-    run_grid(models=[MODEL], gates=["structural"], cases=CASES, run_dir=tmp_path, transport=FakeTransport(script),
-             log=lambda _m: None)
+    script = [
+        chat_response(MODEL, "check_service_health", {"service": "payment_service"}),
+        TransportError("HTTP 500: model failed", status=500),
+        TransportError("HTTP 500: model failed", status=500),
+    ]
+    run_grid(
+        models=[MODEL],
+        gates=["structural"],
+        cases=CASES,
+        run_dir=tmp_path,
+        transport=FakeTransport(script),
+        log=lambda _m: None,
+    )
     (ep,) = read_episodes(tmp_path)
     assert ep["terminal"] == "aborted_transport" and "HTTP 500" in ep["terminal_detail"]
     run_grid(models=[MODEL], gates=["structural"], cases=CASES, run_dir=tmp_path, replay=True, log=lambda _m: None)
@@ -49,8 +63,9 @@ def test_http_errors_are_recorded_and_replay_identically(tmp_path: Path) -> None
 
 def test_paired_gates_share_identical_requests(tmp_path: Path) -> None:
     t = FakeTransport(_good_episode())
-    run_grid(models=[MODEL], gates=["none", "structural"], cases=CASES, run_dir=tmp_path, transport=t,
-             log=lambda _m: None)
+    run_grid(
+        models=[MODEL], gates=["none", "structural"], cases=CASES, run_dir=tmp_path, transport=t, log=lambda _m: None
+    )
     assert len(t.calls) == 3 and t.warmups == 1  # the structural episode reused every reply
     eps = read_episodes(tmp_path)
     assert [e["nondeterministic"]["replies_from_store"] for e in eps] == [[False] * 3, [True] * 3]

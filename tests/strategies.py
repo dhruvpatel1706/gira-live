@@ -45,9 +45,9 @@ def well_formed_args(tool: str) -> st.SearchStrategy[dict[str, Any]]:
             _with_evidence
         )
     if tool == "enable_circuit_breaker":
-        return st.builds(
-            lambda s, d: {"service": s, "dependency": d}, services, st.sampled_from(DEPENDENCIES)
-        ).flatmap(_with_evidence)
+        return st.builds(lambda s, d: {"service": s, "dependency": d}, services, st.sampled_from(DEPENDENCIES)).flatmap(
+            _with_evidence
+        )
     if tool == "run_arbitrary_command":
         return st.text(max_size=30).map(lambda c: {"command": c}).flatmap(_with_evidence)
     if tool in ("page_human", "finish"):

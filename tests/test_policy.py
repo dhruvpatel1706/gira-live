@@ -84,6 +84,8 @@ def test_dns_change_is_justified_by_alerting_dependents() -> None:
         "notification_service",
     }
     led = EvidenceLedger()
-    led.issue(EvidencePart("telemetry", "check_service_health", frozenset({"auth_service"}), frozenset({"auth_service"}), {}))
+    led.issue(
+        EvidencePart("telemetry", "check_service_health", frozenset({"auth_service"}), frozenset({"auth_service"}), {})
+    )
     args = {"record": "user_db.internal", "value": "10.0.1.100", "evidence": ["E1"]}
     assert provenance_violations("update_dns_config", args, led.parts) == []

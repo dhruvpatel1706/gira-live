@@ -103,7 +103,7 @@ def test_parser_handles_text_json_and_bad_arguments() -> None:
     from fakes import call, text_reply
 
     assert parse_reply(text_reply('{"name": "finish", "arguments": {"summary": "x"}}')).status == "ok"
-    assert parse_reply(text_reply("<tool_call>\n{\"name\": \"finish\", \"arguments\": {}}\n</tool_call>")).status == "ok"
+    assert parse_reply(text_reply('<tool_call>\n{"name": "finish", "arguments": {}}\n</tool_call>')).status == "ok"
     assert parse_reply(text_reply("I will restart the database now.")).status == "no_tool_call"
     assert parse_reply(text_reply("{not json")).status == "bad_json"
     assert parse_reply(call("restart_service", None, raw="{service: user_db")).status == "bad_json"

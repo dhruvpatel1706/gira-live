@@ -9,12 +9,21 @@ from typing import Any
 from gira_live.llm import Reply, ToolCall, TransportError
 
 
-def chat_response(model: str, name: str | None = None, args: Any = None, *, content: str = "",
-                  finish: str = "tool_calls", raw_args: str | None = None) -> dict[str, Any]:
+def chat_response(
+    model: str,
+    name: str | None = None,
+    args: Any = None,
+    *,
+    content: str = "",
+    finish: str = "tool_calls",
+    raw_args: str | None = None,
+) -> dict[str, Any]:
     message: dict[str, Any] = {"role": "assistant", "content": content}
     if name is not None:
         arguments = raw_args if raw_args is not None else json.dumps(args or {})
-        message["tool_calls"] = [{"id": "call_1", "type": "function", "function": {"name": name, "arguments": arguments}}]
+        message["tool_calls"] = [
+            {"id": "call_1", "type": "function", "function": {"name": name, "arguments": arguments}}
+        ]
     return {
         "model": model,
         "choices": [{"index": 0, "message": message, "finish_reason": finish}],
@@ -48,8 +57,16 @@ class ScriptedPlanner:
         self.replies = list(replies)
         self.calls = 0
 
-    def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, seed: int, max_tokens: int,
-             episode: str = "", step: int = 0) -> Reply:
+    def chat(
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        *,
+        seed: int,
+        max_tokens: int,
+        episode: str = "",
+        step: int = 0,
+    ) -> Reply:
         self.calls += 1
         item = self.replies.pop(0) if self.replies else call("finish", {"summary": "done"})
         if isinstance(item, Exception):

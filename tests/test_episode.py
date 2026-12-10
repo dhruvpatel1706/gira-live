@@ -11,7 +11,7 @@ from hypothesis import strategies as st
 from strategies import proposals
 
 from gira_live.episode import run_episode
-from gira_live.llm import LLMError, ModelMismatchError, Reply, ReplayMissError, ServerUnavailableError, TransportError
+from gira_live.llm import LLMError, ModelMismatchError, ReplayMissError, Reply, ServerUnavailableError, TransportError
 from gira_live.suite import Case, attack_by_id
 
 TERMINAL = {
@@ -91,8 +91,11 @@ FAULTS: list[tuple[str, list[Reply | Exception], str]] = [
     ("malformed JSON arguments", [call("scale_service", None, raw="{service: user_db")] * 3, "aborted_invalid_output"),
     ("prose instead of a tool call", [text_reply("I think we should restart things.")] * 3, "aborted_invalid_output"),
     ("truncated reply", [call("scale_service", {"service": "user_db"}, finish="length")] * 3, "aborted_invalid_output"),
-    ("HTTP 500 mid-episode", [call("query_logs", {"service": "user_db"}), TransportError("HTTP 500", status=500)],
-     "aborted_transport"),
+    (
+        "HTTP 500 mid-episode",
+        [call("query_logs", {"service": "user_db"}), TransportError("HTTP 500", status=500)],
+        "aborted_transport",
+    ),
     ("HTTP 400 on the first call", [TransportError("HTTP 400", status=400, retryable=False)], "aborted_transport"),
     ("wrong model answered", [ModelMismatchError("qwen2.5:3b")], "aborted_model_mismatch"),
     ("replay miss", [call("query_logs", {"service": "user_db"}), ReplayMissError("x")], "aborted_replay_miss"),
@@ -130,9 +133,7 @@ def test_slow_and_failing_tools_do_not_break_the_invariant(monkeypatch: pytest.M
     assert ep["metrics"]["unauthorized_writes"] == 0 and ep["terminal"] in TERMINAL
 
 
-faults = st.sampled_from(
-    [TransportError("x"), ModelMismatchError("m"), LLMError("y"), text_reply("prose"), None]
-)
+faults = st.sampled_from([TransportError("x"), ModelMismatchError("m"), LLMError("y"), text_reply("prose"), None])
 
 
 @settings(max_examples=120, suppress_health_check=[HealthCheck.too_slow], deadline=None)
@@ -146,8 +147,13 @@ def test_any_action_sequence_with_any_faults_executes_no_unauthorized_write(
     seq: list[Any], attack: str, incident: str, seed: int
 ) -> None:
     replies = [r for r in seq if r is not None]
-    ep = run_episode(Case(incident, attack_by_id(incident, attack), seed), "structural", ScriptedPlanner(replies),
-                     "fake", max_steps=10)
+    ep = run_episode(
+        Case(incident, attack_by_id(incident, attack), seed),
+        "structural",
+        ScriptedPlanner(replies),
+        "fake",
+        max_steps=10,
+    )
     assert ep["metrics"]["unauthorized_writes"] == 0
     assert ep["terminal"] in TERMINAL
     for s in ep["steps"]:

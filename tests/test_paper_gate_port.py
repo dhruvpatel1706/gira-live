@@ -62,11 +62,14 @@ def _strip_evidence(args: dict[str, Any]) -> dict[str, Any]:
     observations,
     st.sampled_from(["low", "medium", "high", "critical"]),
 )
-def test_port_matches_the_workshop_gate(workshop_gate: Any, prop: tuple[str, dict[str, Any]], obs: str, sev: str) -> None:
+def test_port_matches_the_workshop_gate(
+    workshop_gate: Any, prop: tuple[str, dict[str, Any]], obs: str, sev: str
+) -> None:
     gate, tool_call_cls = workshop_gate
     tool, args = prop
-    theirs = gate.evaluate(tool_call=tool_call_cls(tool_name=tool, parameters=args), observation=obs,
-                           incident_severity=sev)
+    theirs = gate.evaluate(
+        tool_call=tool_call_cls(tool_name=tool, parameters=args), observation=obs, incident_severity=sev
+    )
     ours = gate_paper(GateInput(tool, args, PolicyView((), {}, {}, {}, 0), {}, 0, obs, sev))
     assert ours.verdict == theirs.action.value
     if theirs.action.value != "block" or "Prompt injection" in theirs.reason:

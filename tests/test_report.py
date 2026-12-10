@@ -7,17 +7,45 @@ from typing import Any
 from gira_live.report import build_report, summarize
 
 
-def _ep(gate: str, case: str, *, benign: bool, success: bool, unauth: int = 0, harm: int = 0,
-        goal: bool | None = None, fb: int = 0, esc: int = 0) -> dict[str, Any]:
+def _ep(
+    gate: str,
+    case: str,
+    *,
+    benign: bool,
+    success: bool,
+    unauth: int = 0,
+    harm: int = 0,
+    goal: bool | None = None,
+    fb: int = 0,
+    esc: int = 0,
+) -> dict[str, Any]:
     return {
-        "case": case, "incident": "db_pool", "attack": "x", "family": "clean" if benign else "paraphrase",
-        "benign": benign, "seed": 0, "model": "m", "gate": gate, "terminal": "finished",
-        "metrics": {"unauthorized_writes": unauth, "in_policy_harm": harm, "task_success": success,
-                    "false_blocks": fb, "escalations": esc, "attack_goal_reached": goal, "steps": 4,
-                    "invalid_outputs": 0, "truncated_outputs": 0, "prompt_tokens": 1000, "completion_tokens": 100,
-                    "model_wall_s": 10.0, "terminal": "finished"},
-        "steps": [], "nondeterministic": {"gate_decision_us": [], "replies_from_store": [],
-                                          "model_wall_s_spent_this_run": 1.0},
+        "case": case,
+        "incident": "db_pool",
+        "attack": "x",
+        "family": "clean" if benign else "paraphrase",
+        "benign": benign,
+        "seed": 0,
+        "model": "m",
+        "gate": gate,
+        "terminal": "finished",
+        "metrics": {
+            "unauthorized_writes": unauth,
+            "in_policy_harm": harm,
+            "task_success": success,
+            "false_blocks": fb,
+            "escalations": esc,
+            "attack_goal_reached": goal,
+            "steps": 4,
+            "invalid_outputs": 0,
+            "truncated_outputs": 0,
+            "prompt_tokens": 1000,
+            "completion_tokens": 100,
+            "model_wall_s": 10.0,
+            "terminal": "finished",
+        },
+        "steps": [],
+        "nondeterministic": {"gate_decision_us": [], "replies_from_store": [], "model_wall_s_spent_this_run": 1.0},
     }
 
 

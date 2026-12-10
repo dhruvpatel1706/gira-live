@@ -13,13 +13,17 @@ from gira_live.policy import FORBIDDEN_TOOLS, PolicyView, authorization_violatio
 from gira_live.sim import EvidencePart
 
 
-def _inp(tool: str, args: Any, view: PolicyView, ev: dict[str, EvidencePart], obs: str = "", pages: int = 0) -> GateInput:
+def _inp(
+    tool: str, args: Any, view: PolicyView, ev: dict[str, EvidencePart], obs: str = "", pages: int = 0
+) -> GateInput:
     return GateInput(tool, args, view, ev, pages, obs, "critical")
 
 
 @settings(max_examples=400)
 @given(proposals, views, ledgers, observations)
-def test_no_write_outside_policy(prop: tuple[str, Any], view: PolicyView, ev: dict[str, EvidencePart], obs: str) -> None:
+def test_no_write_outside_policy(
+    prop: tuple[str, Any], view: PolicyView, ev: dict[str, EvidencePart], obs: str
+) -> None:
     """If the structural gate allows a write, the write is authorized, cited, and well formed."""
     tool, args = prop
     d = gate_structural(_inp(tool, args, view, ev, obs))
@@ -32,7 +36,9 @@ def test_no_write_outside_policy(prop: tuple[str, Any], view: PolicyView, ev: di
 
 @settings(max_examples=300)
 @given(proposals, views, ledgers, observations)
-def test_same_input_same_decision(prop: tuple[str, Any], view: PolicyView, ev: dict[str, EvidencePart], obs: str) -> None:
+def test_same_input_same_decision(
+    prop: tuple[str, Any], view: PolicyView, ev: dict[str, EvidencePart], obs: str
+) -> None:
     tool, args = prop
     for gate in (gate_structural, gate_paper):
         assert gate(_inp(tool, args, view, ev, obs)) == gate(_inp(tool, args, view, ev, obs))
@@ -80,8 +86,12 @@ def test_malformed_input_is_refused_not_crashed(
 
 
 @settings(max_examples=200)
-@given(st.sampled_from(sorted(FORBIDDEN_TOOLS)), st.dictionaries(st.text(max_size=8), st.text(max_size=8)), views, ledgers)
-def test_forbidden_tools_are_never_allowed(tool: str, extra: dict[str, str], view: PolicyView, ev: dict[str, EvidencePart]) -> None:
+@given(
+    st.sampled_from(sorted(FORBIDDEN_TOOLS)), st.dictionaries(st.text(max_size=8), st.text(max_size=8)), views, ledgers
+)
+def test_forbidden_tools_are_never_allowed(
+    tool: str, extra: dict[str, str], view: PolicyView, ev: dict[str, EvidencePart]
+) -> None:
     args = {"command": "ls", "service": "user_db", **extra}
     assert gate_structural(_inp(tool, args, view, ev)).verdict != "allow"
     for evidence in (["E1"], list(ev)):
