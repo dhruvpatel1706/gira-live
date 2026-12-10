@@ -117,8 +117,8 @@ A simulator with six services and five incident types, not real infrastructure. 
 from one family on one laptop. The structural gate's "zero unauthorized writes" holds by construction
 (it enforces the policy the scorer uses), so the numbers that matter are in-policy harm, false blocks
 and task success. `qwen2.5:14b` ships under Apache 2.0; `qwen2.5:3b` ships under the Qwen Research
-License, which allows research and evaluation but not commercial use
-([`results/models/licenses.txt`](results/models/licenses.txt)).
+License, which grants use for research or evaluation only; commercial use needs a separate license
+from the licensor ([`results/models/licenses.txt`](results/models/licenses.txt)).
 
 ## License
 
