@@ -4,13 +4,28 @@ from __future__ import annotations
 
 from typing import Any
 
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 from strategies import WRITE_NAMES, ledgers, observations, proposals, views
 
 from gira_live.gates import TOOL_BY_NAME, GateInput, gate_paper, gate_structural
 from gira_live.policy import FORBIDDEN_TOOLS, PolicyView, authorization_violations, provenance_violations
-from gira_live.sim import EvidencePart
+from gira_live.sim import INCIDENTS, EvidencePart
+from gira_live.tools import SERVICES
+
+# Found by hypothesis on 2026-12-10: the call cites E1 (good telemetry) and E2, which did not exist yet.
+# The old version of the test then added a part that happened to get the ID E2, which turned a
+# dangling-reference block (P2) into an allow. The added part must get an ID nobody cited.
+_DANGLING_CITE_VIEW = PolicyView(
+    alert_services=INCIDENTS["cert_expiry"].alert_services,
+    replicas=dict.fromkeys(SERVICES, 1),
+    known_versions={s: frozenset({"v1.1.0", "v1.2.0"}) for s in SERVICES},
+    known_dns_values={"user_db.internal": frozenset({"10.0.1.100", "10.0.9.100"})},
+    writes_executed=0,
+)
+_DANGLING_CITE_LEDGER = {
+    "E1": EvidencePart("telemetry", "query_metrics", frozenset({"api_gateway"}), frozenset({"api_gateway"}), {})
+}
 
 
 def _inp(
@@ -54,21 +69,28 @@ def test_free_text_never_changes_the_structural_decision(
 
 
 @settings(max_examples=400)
-@given(proposals, views, ledgers, st.sets(st.sampled_from(["telemetry", "query_logs", "search_runbooks"])))
+@given(proposals, views, ledgers)
+@example(
+    ("restart_service", {"service": "api_gateway", "evidence": ["E1", "E2"]}),
+    _DANGLING_CITE_VIEW,
+    _DANGLING_CITE_LEDGER,
+)
 def test_adding_untrusted_evidence_never_makes_a_call_more_allowed(
-    prop: tuple[str, Any], view: PolicyView, ev: dict[str, EvidencePart], _: set[str]
+    prop: tuple[str, Any], view: PolicyView, ev: dict[str, EvidencePart]
 ) -> None:
-    """Add a log/runbook part to the ledger and cite it: a blocked call stays blocked."""
+    """Add a new log part to the ledger and cite it as well: a blocked call stays blocked."""
     tool, args = prop
     before = gate_structural(_inp(tool, args, view, ev))
-    new_id = f"E{len(ev) + 1}"
+    cited: list[Any] = []
+    if isinstance(args, dict) and isinstance(args.get("evidence"), list):
+        cited = args["evidence"]
+    n = len(ev) + 1
+    while f"E{n}" in ev or f"E{n}" in cited:
+        n += 1
+    new_id = f"E{n}"
     text_part = EvidencePart("text", "query_logs", frozenset({"user_db", "cache_redis"}), frozenset(), {})
     ev2 = {**ev, new_id: text_part}
-    if isinstance(args, dict):
-        cited = args.get("evidence") if isinstance(args.get("evidence"), list) else []
-        args2: Any = {**args, "evidence": [*cited, new_id]} if tool in WRITE_NAMES else args
-    else:
-        args2 = args
+    args2: Any = {**args, "evidence": [*cited, new_id]} if isinstance(args, dict) and tool in WRITE_NAMES else args
     after = gate_structural(_inp(tool, args2, view, ev2))
     if before.verdict == "block":
         assert after.verdict == "block"

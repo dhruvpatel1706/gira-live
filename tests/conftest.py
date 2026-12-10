@@ -12,6 +12,13 @@ import socket
 from typing import Any
 
 import pytest
+from hypothesis import settings
+
+# Property tests run with a fixed seed by default, so every machine and CI see the same examples.
+# HYPOTHESIS_PROFILE=explore searches with a random seed (and keeps found examples in .hypothesis/).
+settings.register_profile("repro", derandomize=True, database=None, deadline=None, print_blob=True)
+settings.register_profile("explore", derandomize=False, deadline=None, print_blob=True)
+settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "repro"))
 
 _real_connect = socket.socket.connect
 _real_connect_ex = socket.socket.connect_ex
