@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from fakes import FakeTransport, chat_response
 
+from gira_live.cli import main
 from gira_live.episode import FEEDBACK_VERSION
 from gira_live.llm import TransportError
 from gira_live.runner import compare_replay, read_episodes, run_grid
@@ -111,3 +112,35 @@ def test_new_runs_record_the_feedback_version_and_resumed_runs_keep_theirs(tmp_p
         models=[MODEL], gates=["none"], cases=CASES, run_dir=old, transport=FakeTransport(_good_episode()), log=str
     )
     assert json.loads((old / "manifest.json").read_text())["feedback_version"] == 1
+
+
+def test_a_finished_run_loads_no_model_and_records_its_timing(tmp_path: Path) -> None:
+    t = FakeTransport(_good_episode())
+    run_grid(models=[MODEL], gates=["none"], cases=CASES, run_dir=tmp_path, transport=t, log=str)
+    last = json.loads((tmp_path / "manifest.json").read_text())["last_invocation"]
+    assert last["episodes_run"] == 1 and last["wall_s"] >= 0 and last["model_s_spent"] >= 0
+    again = FakeTransport([])
+    assert run_grid(models=[MODEL], gates=["none"], cases=CASES, run_dir=tmp_path, transport=again, log=str) == []
+    assert again.warmups == 0 and again.calls == []
+
+
+def test_plan_refuses_a_measured_run_with_other_settings(tmp_path: Path) -> None:
+    run_grid(
+        models=[MODEL],
+        gates=["none"],
+        cases=CASES,
+        run_dir=tmp_path,
+        transport=FakeTransport(_good_episode()),
+        max_steps=8,
+        log=str,
+    )
+    with pytest.raises(SystemExit, match="max_steps=8"):
+        main(["plan", "--run", str(tmp_path), "--models", MODEL, "--gates", "none", "--max-steps", "12"])
+    ledger = tmp_path / "episodes.jsonl"
+    (ep,) = read_episodes(tmp_path)
+    ep["nondeterministic"]["model_wall_s_spent_this_run"] = 30.0  # fake replies take no measurable time
+    ledger.write_text(json.dumps(ep) + "\n")
+    out = tmp_path / "plan.json"
+    args = ["plan", "--run", str(tmp_path), "--models", MODEL, "--gates", "none", "--max-steps", "8"]
+    assert main([*args, "--hours", "1", "--write", str(out)]) == 0
+    assert json.loads(out.read_text())["seeds"] == 1  # 65 cases x 30 s = 0.54 h per seed

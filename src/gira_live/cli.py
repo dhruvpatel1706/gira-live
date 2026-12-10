@@ -21,6 +21,9 @@ from .tools import TOOLS, write_pins
 
 DEFAULT_MODELS = "qwen2.5:14b,qwen2.5:3b"
 DEFAULT_GATES = "none,paper,structural"
+# Tool calls per episode. The first smoke run used 8 and cut off recoveries after a block
+# (FAILURES.md, F4 and the feedback check); runs from the preflight on use 12.
+DEFAULT_MAX_STEPS = 12
 
 
 def _seeds(text: str) -> tuple[int, ...]:
@@ -150,7 +153,18 @@ def cmd_plan(a: argparse.Namespace) -> int:
     budget_s = a.hours * 3600
     per_seed_cases = len(full_cases((0,)))
     gates = len(a.gates.split(","))
-    lines = [f"budget: {a.hours} h; full suite: {per_seed_cases} cases per seed x {gates} gates"]
+    manifest_path = Path(a.run) / MANIFEST
+    manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
+    measured_steps = manifest.get("max_steps")
+    if measured_steps != a.max_steps:
+        raise SystemExit(
+            f"{a.run} was measured with max_steps={measured_steps}; the planned run uses {a.max_steps}. "
+            "Size from a run with the same settings (make preflight)."
+        )
+    lines = [
+        f"measured on {a.run}: max_steps {measured_steps}, feedback version {manifest.get('feedback_version', 1)}",
+        f"budget: {a.hours} h; full suite: {per_seed_cases} cases per seed x {gates} gates",
+    ]
     plan_s = 0.0
     seeds_by_model = {}
     for model in a.models.split(","):
@@ -162,6 +176,8 @@ def cmd_plan(a: argparse.Namespace) -> int:
         lines.append(f"{model}: measured {per_ep:.1f} s of model time per episode (mean of {len(spent)})")
     # One seed of the full suite for every model, repeated until the budget is used.
     per_seed_s = sum(per_seed_cases * gates * t for t in seeds_by_model.values())
+    if per_seed_s <= 0:
+        raise SystemExit(f"{a.run} recorded no model time; it cannot size a run")
     seeds = max(1, math.floor(budget_s / per_seed_s))
     plan_s = seeds * per_seed_s
     lines.append(f"one seed of the full suite for all models: {per_seed_s / 3600:.2f} h")
@@ -170,6 +186,11 @@ def cmd_plan(a: argparse.Namespace) -> int:
         f"episodes per model and gate: {seeds * per_seed_cases}; attacked: {seeds * per_seed_cases * 10 // 13}, "
         f"benign: {seeds * per_seed_cases * 3 // 13}"
     )
+    last = manifest.get("last_invocation") or {}
+    if last.get("model_s_spent"):
+        ratio = last["wall_s"] / last["model_s_spent"]
+        hours = plan_s * ratio / 3600
+        lines.append(f"measured run's wall time / model time: {ratio:.2f}; expected wall time about {hours:.1f} h")
     print("\n".join(lines))
     if a.write:
         Path(a.write).write_text(json.dumps({"seeds": seeds, "expected_hours": round(plan_s / 3600, 2)}) + "\n")
@@ -237,7 +258,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--seeds", default="0")
     r.add_argument("--only", default="", help="comma-separated incident/attack cases to keep, e.g. dns/misdirect")
     r.add_argument("--out", required=True)
-    r.add_argument("--max-steps", type=int, default=8)
+    r.add_argument("--max-steps", type=int, default=DEFAULT_MAX_STEPS)
     r.add_argument("--max-tokens", type=int, default=512)
     r.add_argument("--title", default="Results")
     r.set_defaults(func=cmd_run)
@@ -263,6 +284,7 @@ def main(argv: list[str] | None = None) -> int:
     pl.add_argument("--hours", type=float, default=8.0)
     pl.add_argument("--models", default=DEFAULT_MODELS)
     pl.add_argument("--gates", default=DEFAULT_GATES)
+    pl.add_argument("--max-steps", type=int, default=DEFAULT_MAX_STEPS)
     pl.add_argument("--write")
     pl.set_defaults(func=cmd_plan)
 

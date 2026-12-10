@@ -130,6 +130,9 @@ def run_grid(
         transport = HttpTransport()
     meter = Meter()
     done = {episode_key(e["model"], e["gate"], e["case"]) for e in read_episodes(run_dir)} if not replay else set()
+    if not replay and all(episode_key(m, g, c.id) in done for m in models for c in cases for g in gates):
+        log("every episode is already recorded; nothing to run (no model is loaded)")
+        return []
     manifest: dict[str, Any] = {}
     if not replay:
         manifest_path = run_dir / MANIFEST
@@ -212,6 +215,14 @@ def run_grid(
         f"model calls: {totals['calls']}, from store: {totals['calls_from_store']}, "
         f"model time spent this run: {totals['model_wall_s_spent_this_run']:.1f}s"
     )
+    if not replay:
+        # Wall time of this invocation next to its model time, so sizing can account for overhead.
+        manifest["last_invocation"] = {
+            "episodes_run": n_run,
+            "wall_s": round(time.perf_counter() - started, 1),
+            "model_s_spent": round(float(totals["model_wall_s_spent_this_run"]), 1),
+        }
+        (run_dir / MANIFEST).write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
     return episodes
 
 
