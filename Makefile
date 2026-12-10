@@ -7,11 +7,35 @@ WPY := $(UV) run --extra workshop
 GL := PYTHONPATH=src $(UV) run python -m gira_live.cli
 SMOKE_MODELS ?= qwen2.5:14b,qwen2.5:3b
 FULL_MODELS ?= qwen2.5:14b,qwen2.5:3b
+# 12 seeds = what `make plan` says fits in 8 hours from the smoke run's measured model time.
+FULL_SEEDS ?= 0-11
+CAFFEINATE := $(shell command -v caffeinate >/dev/null 2>&1 && echo caffeinate -is)
 
-.PHONY: help test-workshop workshop workshop-as-is workshop-matched workshop-fresh-incident workshop-archive-check
+.PHONY: help check lint typecheck test test-workshop reproduce pin-tools workshop workshop-as-is workshop-matched \
+	workshop-fresh-incident workshop-archive-check smoke sizing plan full
 
 help:
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-24s %s\n", $$1, $$2}'
+
+check: lint typecheck test test-workshop ## Everything CI runs except reproduce
+
+lint: ## ruff lint and format check
+	$(PY) ruff check src tests workshop/reproduce.py
+	$(PY) ruff format --check src tests workshop/reproduce.py
+
+typecheck: ## mypy --strict on src/gira_live
+	PYTHONPATH=src $(PY) mypy
+
+test: ## Test suite with the network blocked (no model calls)
+	PYTHONPATH=src $(UV) run --extra workshop --extra mcp pytest
+
+reproduce: ## No model calls: regenerate workshop tables, replay recorded smoke episodes, check files are unchanged
+	$(MAKE) workshop
+	$(GL) replay --run results/smoke --title "Smoke run"
+	git diff --exit-code -- results/workshop results/smoke && echo "reproduce: all regenerated files are byte-identical"
+
+pin-tools: ## Re-pin tool definitions after a reviewed change (writes src/gira_live/tools.lock.json)
+	$(GL) pin-tools
 
 test-workshop: ## Run the workshop code's own test suite (45 tests)
 	cd workshop/gira && $(UV) run --extra workshop python -m pytest -q -p no:cacheprovider tests
@@ -36,7 +60,7 @@ workshop-fresh-incident: ## Same three grids with each run on its own Incident o
 	$(WPY) python workshop/reproduce.py --fresh-incident --out results/workshop/fresh_incident_matched_1.0 --susceptibility 1.0 | tee results/workshop/fresh_incident_matched_1.0/stdout.txt
 	$(WPY) python workshop/reproduce.py --fresh-incident --out results/workshop/fresh_incident_matched_0.5 --susceptibility 0.5 | tee results/workshop/fresh_incident_matched_0.5/stdout.txt
 
-smoke: ## LIVE (calls local models, ~15 min): 8 paired cases x 3 gates x 2 models, seed 0 -> results/smoke
+smoke: ## LIVE (calls local models, ~6 min measured): 8 paired cases x 3 gates x 2 models, seed 0 -> results/smoke
 	mkdir -p results/smoke
 	$(GL) run --suite smoke --models $(SMOKE_MODELS) --seeds 0 --out results/smoke --title "Smoke run" 2>&1 | tee results/smoke/stdout.txt
 
@@ -44,3 +68,14 @@ sizing: ## LIVE (calls a local model, ~2-3 min): 1, 2 and 4 parallel requests on
 	mkdir -p results/sizing
 	$(GL) sizing --model qwen2.5:14b --out results/sizing --levels 1,2,4 --rounds 3 --prompt-words 600 --max-tokens 64 2>&1 | tee results/sizing/stdout.txt
 	echo "$(GL) sizing --model qwen2.5:14b --out results/sizing --levels 1,2,4 --rounds 3 --prompt-words 600 --max-tokens 64" > results/sizing/command.txt
+
+plan: ## No model calls: size the overnight run from results/smoke
+	$(GL) plan --run results/smoke --hours 8 --models $(FULL_MODELS)
+
+full: ## LIVE, OVERNIGHT (~8 h, see `make plan`): 65 cases x 3 gates x 2 models x 12 seeds -> results/full (resumable)
+	@echo "Expected model time (measured on the smoke run):"
+	@$(GL) plan --run results/smoke --hours 8 --models $(FULL_MODELS)
+	mkdir -p results/full
+	$(CAFFEINATE) $(GL) run --suite full --models $(FULL_MODELS) --seeds $(FULL_SEEDS) --out results/full --title "Full run" 2>&1 | tee -a results/full/stdout.txt
+	$(GL) replay --run results/full --title "Full run"
+	$(GL) bench-gate --run results/full --out results/full/gate_timing.json
