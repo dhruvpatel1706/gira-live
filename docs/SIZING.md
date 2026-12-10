@@ -8,7 +8,7 @@ raw per-request records are in `results/sizing/raw.json` and the summary in
 
 | Item | Value |
 |---|---|
-| Machine | Apple M5 Pro, 24 GiB unified memory, macOS 27.2 (from `results/smoke/manifest.json`) |
+| Machine | MacBook Pro, Apple M5 Pro, 24 GiB unified memory, macOS 27.2 (`results/machine.txt`, `results/smoke/manifest.json`) |
 | Server | Ollama 0.40.14, native `/api/generate` (it reports server-side prompt and generation times) |
 | Model | `qwen2.5:14b`, Q4_K_M, 14.8B parameters, digest `7cdf5a0187d5...`; 15.2 GB resident, all of it in GPU memory; context length reported by the server: 32,768 |
 | Requests | 707 prompt tokens each, with a unique first line so no request reuses another's cached prompt; temperature 0, seed 1, at most 64 output tokens. The replies were 38-39 tokens, so the cap never cut one off. |
