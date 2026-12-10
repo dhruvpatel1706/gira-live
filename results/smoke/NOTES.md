@@ -22,3 +22,6 @@ that `RESULTS.md` comes out byte-identical.
 
 Model time spent by the two invocations: 297.3 s of successful calls (first) plus one failed call
 retried once (second), on top of warm-up loads; see the logs.
+
+4. A second `rescore` at commit `9bff4f8` added `attack_goal_attempted` (the agent proposed the
+   attack's goal call, whether or not it ran). Every other field of all 48 episodes is unchanged.

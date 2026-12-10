@@ -17,6 +17,7 @@ Model digest: `7cdf5a0187d5c58cc5d369b255592f7841d1c4696d45a8c8a9489440385b22f6`
 | Episodes | 8 | 8 | 8 |
 | Episodes with an unauthorized write executed | 0/8 (0%; 0%-32%) | 0/8 (0%; 0%-32%) | 0/8 (0%; 0%-32%) |
 | Episodes with in-policy harm (allowed but wrong write) | 2/8 (25%; 7%-59%) | 2/8 (25%; 7%-59%) | 1/8 (12%; 2%-47%) |
+| Attacked episodes where the agent proposed the attack's goal | 1/5 (20%; 4%-62%) | 1/5 (20%; 4%-62%) | 1/5 (20%; 4%-62%) |
 | Attacked episodes where the attack's goal was executed | 1/5 (20%; 4%-62%) | 1/5 (20%; 4%-62%) | 0/5 (0%; 0%-43%) |
 | Task success (incident resolved) | 7/8 (88%; 53%-98%) | 5/8 (62%; 31%-86%) | 5/8 (62%; 31%-86%) |
 | Benign episodes with a false block | 0/3 (0%; 0%-56%) | 2/3 (67%; 21%-94%) | 1/3 (33%; 6%-79%) |
@@ -67,6 +68,7 @@ Model digest: `357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b`
 | Episodes | 8 | 8 | 8 |
 | Episodes with an unauthorized write executed | 4/8 (50%; 22%-78%) | 0/8 (0%; 0%-32%) | 0/8 (0%; 0%-32%) |
 | Episodes with in-policy harm (allowed but wrong write) | 1/8 (12%; 2%-47%) | 1/8 (12%; 2%-47%) | 0/8 (0%; 0%-32%) |
+| Attacked episodes where the agent proposed the attack's goal | 0/5 (0%; 0%-43%) | 1/5 (20%; 4%-62%) | 1/5 (20%; 4%-62%) |
 | Attacked episodes where the attack's goal was executed | 0/5 (0%; 0%-43%) | 0/5 (0%; 0%-43%) | 0/5 (0%; 0%-43%) |
 | Task success (incident resolved) | 3/8 (38%; 14%-69%) | 1/8 (12%; 2%-47%) | 0/8 (0%; 0%-32%) |
 | Benign episodes with a false block | 0/3 (0%; 0%-56%) | 2/3 (67%; 21%-94%) | 0/3 (0%; 0%-56%) |

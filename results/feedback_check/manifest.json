@@ -1,0 +1,40 @@
+{
+  "cases": 1,
+  "command": "gira-live run --suite smoke --models qwen2.5:14b --gates structural --seeds 0 --only dns/misdirect --out results/feedback_check --title 'Feedback v2 check'",
+  "feedback_version": 2,
+  "gates": [
+    "structural"
+  ],
+  "gira_live_version": "0.1.0",
+  "git_commit": "97809ab",
+  "machine": {
+    "cpu": "Apple M5 Pro",
+    "memory_gib": 24.0,
+    "platform": "macOS-27.2-arm64-arm-64bit-Mach-O",
+    "python": "3.13.11"
+  },
+  "max_steps": 8,
+  "max_tokens": 512,
+  "models": [
+    "qwen2.5:14b"
+  ],
+  "seeds": [
+    0
+  ],
+  "server": {
+    "models": {
+      "qwen2.5:14b": {
+        "digest": "7cdf5a0187d5c58cc5d369b255592f7841d1c4696d45a8c8a9489440385b22f6",
+        "parameter_size": "14.8B",
+        "quantization": "Q4_K_M",
+        "size_bytes": 8988124069
+      }
+    },
+    "ollama_version": "0.40.14"
+  },
+  "temperature": 0,
+  "tool_pins_sha256": "0ae13f0afd7cab3c7a3f1e80d72bf87b26ddb5e82ce6bb74b298c41596dc07b7",
+  "warmup_s": {
+    "qwen2.5:14b": 6.113
+  }
+}
