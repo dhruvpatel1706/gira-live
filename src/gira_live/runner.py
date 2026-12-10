@@ -22,7 +22,7 @@ from typing import Any
 
 from . import __version__
 from .episode import run_episode
-from .llm import ChatClient, HttpTransport, Meter, ResponseStore, Transport, check_model_name
+from .llm import ChatClient, HttpTransport, Meter, ResponseStore, ServerUnavailableError, Transport, check_model_name
 from .suite import Case
 from .tools import LOCK_FILE
 
@@ -164,7 +164,12 @@ def run_grid(
                 key = episode_key(model, gate, case.id)
                 if key in done:
                     continue
-                ep = run_episode(case, gate, client, model, max_steps=max_steps, max_tokens=max_tokens)
+                try:
+                    ep = run_episode(case, gate, client, model, max_steps=max_steps, max_tokens=max_tokens)
+                except ServerUnavailableError as e:
+                    store.save()
+                    log(f"model server unavailable ({e}); stopping. Re-run the same command to resume.")
+                    raise SystemExit(2) from e
                 episodes.append(ep)
                 with out_path.open("a") as fh:
                     fh.write(json.dumps(ep, sort_keys=True) + "\n")

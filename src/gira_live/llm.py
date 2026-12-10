@@ -45,6 +45,13 @@ class TransportError(LLMError):
         self.retryable = retryable
 
 
+class ServerUnavailableError(TransportError):
+    """No HTTP response at all after the retry policy gave up. The run stops; resume it later.
+
+    Unlike an HTTP error, this says nothing about the request, so it is never recorded as the answer.
+    """
+
+
 class ModelMismatchError(LLMError):
     """The reply came from a different model than the one requested."""
 
@@ -82,7 +89,8 @@ class HttpTransport:
                 parsed: dict[str, Any] = json.loads(resp.read().decode())
                 return parsed
         except urllib.error.HTTPError as e:
-            raise TransportError(f"HTTP {e.code}", status=e.code, retryable=e.code >= 500) from e
+            detail = e.read().decode(errors="replace")[:300] if e.fp is not None else ""
+            raise TransportError(f"HTTP {e.code}: {detail}", status=e.code, retryable=e.code >= 500) from e
         except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
             raise TransportError(f"transport: {e}") from e
 
@@ -167,14 +175,22 @@ class ResponseStore:
             with gzip.open(path, "rt") as fh:
                 for line in fh:
                     row = json.loads(line)
-                    self._data[row["key"]] = {"response": row["response"], "wall_s": row["wall_s"]}
+                    self._data[row.pop("key")] = row
 
     def get(self, key: str) -> tuple[dict[str, Any], float] | None:
+        """(response, wall seconds). A recorded HTTP failure comes back as {"error": {...}}."""
         row = self._data.get(key)
-        return (row["response"], float(row["wall_s"])) if row is not None else None
+        if row is None:
+            return None
+        body = {"error": row["error"]} if "error" in row else row["response"]
+        return body, float(row["wall_s"])
 
     def put(self, key: str, response: dict[str, Any], wall_s: float) -> None:
         self._data[key] = {"response": response, "wall_s": round(wall_s, 3)}
+
+    def put_error(self, key: str, message: str, status: int | None, wall_s: float) -> None:
+        """Record an HTTP error as this request's answer, so a replay ends the episode the same way."""
+        self._data[key] = {"error": {"message": message, "status": status}, "wall_s": round(wall_s, 3)}
 
     def save(self) -> None:
         if self.path is None:
@@ -268,12 +284,23 @@ class ChatClient:
         attempts = 0
         if stored is not None:
             raw, wall = stored
+            if "error" in raw:
+                err = raw["error"]
+                raise TransportError(str(err["message"]), status=err.get("status"), retryable=False)
         else:
             if self.store is not None and self.store.replay_only:
                 raise ReplayMissError(f"no recorded reply for request {key[:12]}")
             if self.transport is None:
                 raise TransportError("no transport configured", retryable=False)
-            raw, attempts, wall = self._call_with_retries(body)
+            started = self._clock()
+            try:
+                raw, attempts, wall = self._call_with_retries(body)
+            except ServerUnavailableError:
+                raise
+            except TransportError as e:
+                if self.store is not None:
+                    self.store.put_error(key, str(e), e.status, self._clock() - started)
+                raise
         content, calls, finish, answered, p_tok, c_tok = _parse_reply(raw)
         if answered != self.model:
             raise ModelMismatchError(f"requested {self.model!r}, answered by {answered!r}")
@@ -299,4 +326,6 @@ class ChatClient:
                     break
                 self._sleep(self.retry.backoff_s * attempt)
         assert last is not None
+        if last.status is None:
+            raise ServerUnavailableError(f"no response after {self.retry.max_attempts} attempts: {last}") from last
         raise last
