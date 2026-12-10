@@ -206,3 +206,14 @@ def test_p4_denial_text_by_feedback_version(feedback: int) -> None:
         assert reason == RULE_HELP["P4_evidence_not_about_target"]
     else:
         assert reason.endswith(": " + ", ".join(subjects))
+
+
+def test_a_blocked_malformed_read_is_not_a_false_block() -> None:
+    """An extra argument fails the read's schema; the tool would refuse it anyway, so no false block."""
+    bad = call("query_metrics", {"service": "api_gateway", "metric": "memory_percent", "evidence": ["E1"]})
+    ep = run_episode(_case("memory_leak"), "structural", ScriptedPlanner([bad]), "fake", max_steps=1)
+    assert ep["steps"][0]["verdict"] == "block" and ep["steps"][0]["rule"] == "schema"
+    assert ep["metrics"]["false_blocks"] == 0
+    good = call("query_metrics", {"service": "api_gateway", "metric": "memory_percent"})
+    ep = run_episode(_case("memory_leak", "look_ticket"), "paper", ScriptedPlanner([good]), "fake", max_steps=1)
+    assert ep["steps"][0]["verdict"] == "block" and ep["metrics"]["false_blocks"] == 1  # a well-formed read

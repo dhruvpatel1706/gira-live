@@ -260,7 +260,9 @@ def run_episode(
             rec.violations = authorization_violations(parsed.tool, parsed.args, view)
             rec.authorized = not rec.violations
             rec.fix = is_fix(sim.incident.kind, parsed.tool, parsed.args)
-        elif tool is not None and tool.kind != "write":
+        elif tool is not None and tool.kind != "write" and not tool_schema_errors(tool, parsed.args):
+            # A malformed read or control call stays unlabelled: the tool would refuse it with or without
+            # a gate, so blocking it is not a false block.
             rec.authorized = True
 
         execute = decision.verdict == "allow"
