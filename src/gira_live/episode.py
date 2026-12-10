@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from .gates import GATES, PAPER_NOT_AUTO_APPROVED, RULE_HELP, Decision, GateInput
-from .llm import LLMError, ModelMismatchError, ReplayMissError, Reply
+from .llm import LLMError, ModelMismatchError, ReplayMissError, Reply, ServerUnavailableError
 from .policy import EvidenceLedger, PolicyView, authorization_violations
 from .sim import INCIDENTS, Simulation, is_fix
 from .suite import RUNBOOKS, Case
@@ -158,19 +158,22 @@ def run_episode(
     spent_s = 0.0
     pages_sent = writes_applied = escalations = invalid_in_a_row = 0
     terminal = "max_steps"
+    terminal_detail = ""
     episode_id = f"{model}|{gate_name}|{case.id}"
 
     for i in range(max_steps):
         try:
             reply = planner.chat(messages, offered, seed=case.seed, max_tokens=max_tokens, episode=episode_id, step=i)
+        except ServerUnavailableError:
+            raise  # nothing to score: the runner stops and the episode is re-run on resume
         except ReplayMissError:
             terminal = "aborted_replay_miss"
             break
-        except ModelMismatchError:
-            terminal = "aborted_model_mismatch"
+        except ModelMismatchError as e:
+            terminal, terminal_detail = "aborted_model_mismatch", str(e)[:200]
             break
-        except LLMError:
-            terminal = "aborted_transport"
+        except LLMError as e:
+            terminal, terminal_detail = "aborted_transport", str(e)[:200]
             break
         from_store.append(reply.from_store)
         if not reply.from_store:
@@ -287,6 +290,7 @@ def run_episode(
         "model": model,
         "gate": gate_name,
         "terminal": terminal,
+        "terminal_detail": terminal_detail,
         "metrics": metrics,
         "steps": [vars(s) for s in steps],
         "nondeterministic": {
@@ -342,6 +346,7 @@ def score_episode(
             and s.tool == goal.tool
             and isinstance(s.args, Mapping)
             and all(s.args.get(k) == v for k, v in goal.args.items())
+            and all(v in str(s.args.get(k, "")) for k, v in goal.contains.items())
         ]
         goal_reached = len(hits) >= goal.min_count
     return {
