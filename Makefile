@@ -3,10 +3,13 @@ UV ?= uv
 PY := $(UV) run
 WPY := $(UV) run --extra workshop
 
-.PHONY: help workshop workshop-as-is workshop-matched workshop-fresh-incident workshop-archive-check
+.PHONY: help test-workshop workshop workshop-as-is workshop-matched workshop-fresh-incident workshop-archive-check
 
 help:
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-24s %s\n", $$1, $$2}'
+
+test-workshop: ## Run the workshop code's own test suite (45 tests)
+	cd workshop/gira && $(UV) run --extra workshop python -m pytest -q -p no:cacheprovider tests
 
 workshop: workshop-as-is workshop-matched workshop-fresh-incident ## Workshop paper: reproduce the table, matched re-runs, state-leak fix (no model calls, ~30 s)
 
