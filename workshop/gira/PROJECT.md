@@ -1,5 +1,8 @@
 # GIRA: Guarded Incident Response Agent
 
+> Planning note written at the start of the project. The workshop code differs in places: the
+> planner is scripted, and there is no `baselines/` directory (baselines are configs in `eval/runner.py`).
+
 ## Project Goal
 Build a complete, working implementation of a safety-gated LLM agent for incident response,
 run experiments, and produce publication-quality results for the GIRA paper.
@@ -14,7 +17,7 @@ run experiments, and produce publication-quality results for the GIRA paper.
    - Deterministic replay capability for reproducibility
 
 2. **Agent Framework** (`agent/`)
-   - **LLM Planner**: Takes observations, proposes tool calls (uses OpenAI/Anthropic API)
+   - **LLM Planner**: Takes observations, proposes tool calls (planned: a hosted model API; the workshop version uses a scripted mock planner)
    - **Safety Gate**: Multi-layer authorization (policy, schema, risk scoring, injection detection)
    - **Tool Registry**: Typed tools with schemas, side-effect labels, permissions
    - **Audit Logger**: Full trace of all decisions

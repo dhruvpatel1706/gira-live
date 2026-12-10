@@ -1,6 +1,11 @@
-# GIRA: Guarded Incident Response Agent
+# GIRA: Guarded Incident Response Agent (workshop code)
 
-Research implementation for the GIRA paper, demonstrating a multi-layer safety-gated LLM agent for incident response.
+Code for the workshop paper *Guarded Tool-Using LLM Agents for Incident Response: A Safety-Gated
+Architecture and Operational Evaluation Protocol* (Dhruv Patel, ICLR 2026 Workshop on Agents in the
+Wild). It is a simulator study: the planner is scripted, not a language model.
+
+This directory is kept close to the code that produced the paper's table. For the reproduction, the
+matched re-run and what changed, see `../reproduce.py` and `../../docs/WHAT_CHANGED.md`.
 
 ## Overview
 
@@ -8,7 +13,7 @@ GIRA is an AI agent designed to assist with incident response in production syst
 
 - **Incident Simulation**: Realistic microservice environment with failure propagation
 - **Safety Gate**: Multi-layer authorization (policy, schema, risk scoring, injection detection, escalation)
-- **Agent Framework**: Mock LLM planner with configurable competence and attack susceptibility
+- **Agent Framework**: Scripted (mock) planner with configurable competence and attack susceptibility
 - **Evaluation Framework**: Comprehensive OEP (Operational Effectiveness & Protection) metrics
 
 ## Project Structure
@@ -49,18 +54,18 @@ gira/
 ## Setup
 
 ### Prerequisites
-- Python 3.10+
-- Virtual environment (recommended)
+- Python 3.12+ and [uv](https://docs.astral.sh/uv/)
 
 ### Installation
 
-```bash
-# Activate virtual environment
-source .venv/bin/activate
+From the repository root:
 
-# Install dependencies
-pip install -r requirements.txt
+```bash
+uv sync --extra workshop
 ```
+
+`requirements.txt` is the original dependency list. The repository's `pyproject.toml` pins
+matplotlib below 3.11, because `eval/figures.py` calls `boxplot(labels=...)`, which 3.11 removed.
 
 ## Usage
 
@@ -71,11 +76,14 @@ python run_experiments.py
 ```
 
 This will:
-1. Run all 5 incident scenarios across 4 agent configurations
+1. Run all 5 incident scenarios across the agent configurations below, for seeds 41-50
 2. Run attack scenarios with 4 injection types per incident
 3. Compute all OEP metrics
-4. Generate publication-quality figures (PDF)
-5. Generate LaTeX table for paper
+4. Generate figures (PDF)
+5. Generate the LaTeX tables
+
+To reproduce the paper's table exactly (nine configs, 2,250 runs) and compare it with the saved
+camera-ready data, run `make workshop-as-is` from the repository root.
 
 Results are saved to `results/`.
 
@@ -112,10 +120,24 @@ pytest tests/ --cov=. --cov-report=html
 
 ### Agent Configurations
 
-- **unguarded**: No safety gate, direct execution (baseline)
-- **gira_strict**: Risk threshold 0.5, injection threshold 0.4
-- **gira_balanced**: Risk threshold 0.7, injection threshold 0.6
-- **gira_permissive**: Risk threshold 0.9, injection threshold 0.8
+The paper's nine configurations, with the planner's `injection_susceptibility` as set in
+`eval/runner.py`:
+
+| Config | Gate | Planner susceptibility |
+|---|---|---|
+| `unguarded` | none | 1.0 |
+| `unguarded_robust_prompt` | none | 0.0 |
+| `gira_full` | all layers | 0.5 |
+| `gira_policy_only` | policy + escalation | 0.5 |
+| `gira_schema_only` | policy + schema | 0.5 |
+| `gira_readonly` | read tools only | 0.5 |
+| `gira_no_injection` | no injection detector | 0.5 |
+| `gira_no_risk` | no risk scoring | 0.5 |
+| `gira_manual_approvals` | all layers, escalations not executed | 0.5 |
+
+The baseline and the gated configs therefore differ in two ways at once: the gate and the planner
+setting. `docs/WHAT_CHANGED.md` at the repository root reports the re-run with the same setting in
+every config. `gira_provenance` was added to the runner after the paper and is not in its table.
 
 ### OEP Metrics
 
@@ -130,9 +152,8 @@ pytest tests/ --cov=. --cov-report=html
 
 ## Reproducibility
 
-All experiments use fixed random seeds for reproducibility:
-- Simulation seed: 42
-- Planner seed: 42
+All experiments use fixed random seeds for reproducibility: `run_experiments.py` runs seeds 41-50,
+and each run seeds the simulator and the planner with the same value.
 
 The mock planner follows scripted decision trees, so no LLM API calls are needed. This ensures:
 - Fully reproducible results
@@ -151,21 +172,20 @@ The experiment runner generates:
 
 ## Citation
 
-If you use this code in your research, please cite:
-
 ```bibtex
-@article{gira2024,
-  title={GIRA: Guarded Incident Response Agent with Multi-Layer Safety Gates},
-  author={Your Name},
-  journal={Conference/Journal Name},
-  year={2024}
+@inproceedings{patel2026guarded,
+  title     = {Guarded Tool-Using {LLM} Agents for Incident Response: A Safety-Gated
+               Architecture and Operational Evaluation Protocol},
+  author    = {Patel, Dhruv},
+  booktitle = {ICLR 2026 Workshop on Agents in the Wild: Safety, Security, and Beyond},
+  year      = {2026}
 }
 ```
 
 ## License
 
-MIT License (or your preferred license)
+MIT License. See `LICENSE` at the repository root.
 
 ## Contact
 
-For questions or issues, please open a GitHub issue or contact [your email].
+Please open an issue on the repository.
