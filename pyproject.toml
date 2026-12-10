@@ -1,0 +1,57 @@
+[project]
+name = "gira-live"
+version = "0.1.0"
+description = "Evaluation harness for a deterministic action gate in front of a tool-using incident agent, with real local models"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Dhruv Patel" }]
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+# Needed only to run the original workshop code under workshop/gira unchanged.
+workshop = [
+    "pydantic>=2.0",
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "matplotlib>=3.7,<3.11",  # the workshop figure code passes boxplot(labels=...), removed in 3.11
+]
+
+[project.scripts]
+gira-live = "gira_live.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "hypothesis>=6",
+    "ruff>=0.6",
+    "mypy>=1.10",
+]
+
+[build-system]
+requires = ["uv_build>=0.8,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv]
+default-groups = ["dev"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q -p no:cacheprovider"
+markers = [
+    "localhost: test talks to a local model server on 127.0.0.1 (skipped unless GIRA_LIVE_LOCALHOST_TESTS=1)",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+extend-exclude = ["workshop/gira"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src/gira_live"]
