@@ -11,8 +11,8 @@ SMOKE_MODELS ?= qwen2.5:14b,qwen2.5:3b
 FULL_MODELS ?= qwen2.5:14b,qwen2.5:3b
 # Tool calls per episode for the preflight and full runs (the first smoke run used 8; see FAILURES.md F4).
 MAX_STEPS ?= 12
-# Seeds for the full run: what `make plan` says fits in 8 hours from the preflight's measured model time.
-FULL_SEEDS ?= 0-11
+# Seeds for the full run: `make plan` says 5 seeds (0-4) fit in 8 hours from the preflight's measured model time.
+FULL_SEEDS ?= 0-4
 CAFFEINATE := $(shell command -v caffeinate >/dev/null 2>&1 && echo caffeinate -is)
 # Recorded live runs that `make reproduce` replays from their stored replies.
 RECORDED_RUNS := results/smoke results/feedback_check results/preflight
