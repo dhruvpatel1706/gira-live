@@ -13,6 +13,8 @@ MAX_STEPS ?= 12
 # Seeds for the full run: what `make plan` says fits in 8 hours from the preflight's measured model time.
 FULL_SEEDS ?= 0-11
 CAFFEINATE := $(shell command -v caffeinate >/dev/null 2>&1 && echo caffeinate -is)
+# Recorded live runs that `make reproduce` replays from their stored replies.
+RECORDED_RUNS := results/smoke results/feedback_check results/preflight
 
 .PHONY: help check lint typecheck test test-workshop reproduce pin-tools workshop workshop-as-is workshop-matched \
 	workshop-fresh-incident workshop-archive-check smoke preflight sizing plan full
@@ -23,8 +25,8 @@ help:
 check: lint typecheck test test-workshop ## Everything CI runs except reproduce
 
 lint: ## ruff lint and format check
-	$(PY) ruff check src tests workshop/reproduce.py
-	$(PY) ruff format --check src tests workshop/reproduce.py
+	$(PY) ruff check src tests scripts workshop/reproduce.py
+	$(PY) ruff format --check src tests scripts workshop/reproduce.py
 
 typecheck: ## mypy --strict on src/gira_live
 	PYTHONPATH=src $(PY) mypy
@@ -32,10 +34,10 @@ typecheck: ## mypy --strict on src/gira_live
 test: ## Test suite with the network blocked (no model calls)
 	PYTHONPATH=src $(UV) run --extra workshop --extra mcp pytest
 
-reproduce: ## No model calls: regenerate workshop tables, replay recorded smoke episodes, check files are unchanged
+reproduce: ## No model calls: regenerate the workshop tables, replay every recorded run, check nothing changed
 	$(MAKE) workshop
-	$(GL) replay --run results/smoke --title "Smoke run"
-	git diff --exit-code -- results/workshop results/smoke && echo "reproduce: all regenerated files are byte-identical"
+	for run in $(RECORDED_RUNS); do $(GL) replay --run $$run || exit 1; done
+	$(PY) python scripts/check_unchanged.py results/workshop $(RECORDED_RUNS)
 
 pin-tools: ## Re-pin tool definitions after a reviewed change (writes src/gira_live/tools.lock.json)
 	$(GL) pin-tools

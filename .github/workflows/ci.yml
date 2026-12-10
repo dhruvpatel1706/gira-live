@@ -1,0 +1,28 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install (Python version from .python-version, packages from uv.lock)
+        run: uv sync --all-extras --locked
+      - name: Lint
+        run: make lint
+      - name: Type check
+        run: make typecheck
+      - name: Tests (network blocked; no model calls)
+        run: make test
+      - name: Workshop code's own tests
+        run: make test-workshop
+      - name: Reproduce every committed table and replay every recorded run (no model calls)
+        run: make reproduce

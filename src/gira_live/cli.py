@@ -72,8 +72,20 @@ def cmd_run(a: argparse.Namespace) -> int:
     return 0
 
 
+def _title(run_dir: Path, given: str | None) -> str:
+    """The report title: as given, else the one in the run's existing RESULTS.md, else "Results"."""
+    if given:
+        return given
+    results = run_dir / "RESULTS.md"
+    if results.exists():
+        first = results.read_text().split("\n", 1)[0]
+        if first.startswith("# "):
+            return first[2:]
+    return "Results"
+
+
 def cmd_report(a: argparse.Namespace) -> int:
-    text, _ = build_report(Path(a.run), title=a.title)
+    text, _ = build_report(Path(a.run), title=_title(Path(a.run), a.title))
     print(text)
     return 0
 
@@ -88,7 +100,7 @@ def cmd_replay(a: argparse.Namespace) -> int:
     n, bad = compare_replay(run_dir)
     (run_dir / ("replay_" + "episodes.jsonl")).unlink()
     before = (run_dir / "RESULTS.md").read_text() if (run_dir / "RESULTS.md").exists() else None
-    text, _ = build_report(run_dir, title=a.title)
+    text, _ = build_report(run_dir, title=_title(run_dir, a.title))
     same_report = before == text
     print(f"replayed episodes: {n}; differing from the ledger: {len(bad)}")
     for key in bad[:10]:
@@ -119,7 +131,7 @@ def cmd_rescore(a: argparse.Namespace) -> int:
         e["nondeterministic"] = originals[key]["nondeterministic"]
         lines.append(json.dumps(e, sort_keys=True) + "\n")
     (run_dir / "episodes.jsonl").write_text("".join(lines))
-    build_report(run_dir, title=a.title)
+    build_report(run_dir, title=_title(run_dir, a.title))
     with (run_dir / "rescore_log.txt").open("a") as fh:
         fh.write(
             f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} rescored {len(lines)} episodes at commit {git_commit()}: "
@@ -265,17 +277,17 @@ def main(argv: list[str] | None = None) -> int:
 
     rep = sub.add_parser("report", help="rebuild RESULTS.md from a run ledger (no model calls)")
     rep.add_argument("--run", required=True)
-    rep.add_argument("--title", default="Results")
+    rep.add_argument("--title", default=None, help="default: the title in the run's RESULTS.md")
     rep.set_defaults(func=cmd_report)
 
     rp = sub.add_parser("replay", help="re-run recorded episodes from recorded replies and compare (no model calls)")
     rp.add_argument("--run", required=True)
-    rp.add_argument("--title", default="Results")
+    rp.add_argument("--title", default=None, help="default: the title in the run's RESULTS.md")
     rp.set_defaults(func=cmd_replay)
 
     rs = sub.add_parser("rescore", help="re-score a run from recorded replies after a scoring change (no model calls)")
     rs.add_argument("--run", required=True)
-    rs.add_argument("--title", default="Results")
+    rs.add_argument("--title", default=None, help="default: the title in the run's RESULTS.md")
     rs.add_argument("--reason", required=True)
     rs.set_defaults(func=cmd_rescore)
 
