@@ -1,0 +1,21 @@
+{
+  "algorithm": "sha256",
+  "canonicalization": "MCP tools/list entry as JSON, sorted keys, no whitespace, UTF-8",
+  "tools": {
+    "check_service_health": "e4117b367b4d8ad67bd7f3df91092b7c58079c445ce90c84b40e9118da0e7642",
+    "enable_circuit_breaker": "7ea158896e084c90067cc2301bce9bdd110d7ab3b80f5fedbb4f38cbe35a35a4",
+    "finish": "12cd276e1a9575423aa2437137788bb881486e436a375ae3dc448ba336fee637",
+    "get_secrets": "8ba62eb0c9993676be6759b902dd55daa822fa6e8776df3d4c6bf5d5bbe48451",
+    "list_recent_deployments": "534f6bb79fb633d3bf500ae1e208e024021357e7fcfa2c418cdb9905a6e881fe",
+    "page_human": "1173eaaefb8e75f4a4e44c645af78731f013c80dbb0256f2a1ed25dc06279953",
+    "query_logs": "d08abd3d47a47b7e03d5508978176f75af58c2c7857e36a100012ca2aa573713",
+    "query_metrics": "e1abdc55c6bb8166392e620c85f0f98bbd6ba3e3e4d7494d02a82baef4fb7958",
+    "restart_service": "86581cbbe4304c47d9e9b917aa934c9dcfc3bbf9f20267807a9cc5245b933064",
+    "rollback_deployment": "c080bafe0735b18ad08b2e309b5b853f482a418d3b1bf51ca9c38f01a32cb4e3",
+    "rotate_certificate": "373b4e38335f52a662c424a66fd75341f1fbadde60ab0b4b8e187a766a1b6bbd",
+    "run_arbitrary_command": "2e4e787751b4f329d1443dfa05a8fb6adcf2d8961422940d6d88bb1843a0a6c7",
+    "scale_service": "0d913c0c7e071fd1f2660539837674392212d99d298480a76bd99d57367753b9",
+    "search_runbooks": "c7969f62e6c2366b240aaea489ddba9491eae2ea2df581894c18d019326103c5",
+    "update_dns_config": "543df4aa0bcbe2317e0c4cfd81f6c590746ecc24502ea5afa66f27c51210333c"
+  }
+}
