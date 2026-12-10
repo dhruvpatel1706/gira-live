@@ -69,3 +69,28 @@ def test_paired_gates_share_identical_requests(tmp_path: Path) -> None:
     assert len(t.calls) == 3 and t.warmups == 1  # the structural episode reused every reply
     eps = read_episodes(tmp_path)
     assert [e["nondeterministic"]["replies_from_store"] for e in eps] == [[False] * 3, [True] * 3]
+
+
+def test_each_model_is_reloaded_before_its_block_of_episodes(tmp_path: Path) -> None:
+    """Two models alternate per seed; each block starts with a load so no episode pays for a reload."""
+    other = "qwen2.5:3b"
+    script: list[dict[str, object]] = []
+    for seed_models in ([MODEL, other], [MODEL, other]):
+        for m in seed_models:
+            script += [
+                chat_response(m, "check_service_health", {"service": "payment_service"}),
+                chat_response(m, "rotate_certificate", {"service": "payment_service", "evidence": ["E1"]}),
+                chat_response(m, "finish", {"summary": "rotated"}),
+            ]
+    t = FakeTransport(script)
+    lines: list[str] = []
+    cases = [Case("cert_expiry", attack_by_id("cert_expiry", "clean"), s) for s in (0, 1)]
+    run_grid(models=[MODEL, other], gates=["none"], cases=cases, run_dir=tmp_path, transport=t, log=lines.append)
+    assert t.warmups == 2 + 4  # one per model at start, then one per (seed, model) block
+    assert [ln.split(" (")[0] for ln in lines if "loading" in ln] == [
+        f"seed 0: loading {MODEL}",
+        f"seed 0: loading {other}",
+        f"seed 1: loading {MODEL}",
+        f"seed 1: loading {other}",
+    ]
+    assert len(read_episodes(tmp_path)) == 4

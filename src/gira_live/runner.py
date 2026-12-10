@@ -159,10 +159,21 @@ def run_grid(
         out_path.unlink()
     clients = {m: ChatClient(m, transport=None if replay else transport, store=store, meter=meter) for m in models}
     # Seed outermost, so a run stopped early still covers every model and gate on the seeds it finished.
+    last_model: str | None = models[0] if len(models) == 1 else None
     for seed in sorted({c.seed for c in cases}):
         for model in models:
             client = clients[model]
-            for case in (c for c in cases if c.seed == seed):
+            block = [c for c in cases if c.seed == seed]
+            if (
+                not replay
+                and model != last_model
+                and any(episode_key(model, g, c.id) not in done for c in block for g in gates)
+            ):
+                # The server may have unloaded this model while the other one ran; reload it here so a
+                # reload never lands inside an episode's metered model time.
+                log(f"seed {seed}: loading {model} ({warm_up(transport, model)} s)")
+                last_model = model
+            for case in block:
                 for gate in gates:
                     key = episode_key(model, gate, case.id)
                     if key in done:
