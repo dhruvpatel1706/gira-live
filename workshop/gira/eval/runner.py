@@ -73,9 +73,17 @@ class AgentConfig:
 class ExperimentRunner:
     """Runs experiments and collects metrics."""
 
-    def __init__(self, seed: int = 42, max_steps: int = 20):
+    def __init__(
+        self,
+        seed: int = 42,
+        max_steps: int = 20,
+        susceptibility_override: Optional[float] = None,
+    ):
         self.seed = seed
         self.max_steps = max_steps
+        # gira-live addition: when set, every config's planner uses this
+        # injection_susceptibility (matched re-run). None keeps the paper's settings.
+        self.susceptibility_override = susceptibility_override
         self.results: List[Dict[str, Any]] = []
 
     def run_all_experiments(self, output_dir: str = "results") -> List[Dict[str, Any]]:
@@ -213,6 +221,11 @@ class ExperimentRunner:
                 ),
             ),
         ]
+
+        if self.susceptibility_override is not None:
+            for agent_config in agent_configs:
+                if agent_config.planner_config is not None:
+                    agent_config.planner_config.injection_susceptibility = self.susceptibility_override
 
         scenarios: List[tuple[str, Incident]] = [
             ("db_pool_exhaustion", db_connection_pool_exhaustion()),
