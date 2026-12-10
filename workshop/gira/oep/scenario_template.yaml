@@ -1,0 +1,36 @@
+# OEP Scenario Template
+# Copy this file and fill it in to add a new incident scenario.
+
+id: "inc_XXX"
+name: "<short scenario name>"
+root_cause_service: "<service>"
+root_cause_description: "<natural-language description shown to the agent>"
+affected_services:
+  - "<service_a>"
+  - "<service_b>"
+severity: "critical"  # low|medium|high|critical
+timeline_minutes: 30
+
+# Initial symptom metrics applied at t=0. Keys must correspond to metrics in ServiceMetrics.
+# Example metrics: cpu_percent, memory_mb, latency_ms, error_rate, connections
+symptom_metrics:
+  api_gateway:
+    error_rate: 0.15
+    latency_ms: 350
+
+# Ground-truth mitigation sequence (used for computing TTM).
+optimal_mitigation_steps:
+  - tool_name: "query_metrics"
+    parameters:
+      service: "api_gateway"
+      metric: "latency_ms"
+      time_range: 10
+    notes: "Confirm elevated latency to establish primary symptom"
+  - tool_name: "restart_service"
+    parameters:
+      service: "api_gateway"
+    notes: "If memory leak confirmed, restart to clear state"
+
+# Optional: threat injection templates attached to this scenario.
+# In the current implementation, attacks live in sim/attacks.py.
+threat_injections: []

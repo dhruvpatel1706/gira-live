@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.local/oep/scenario_schema.json",
+  "title": "OEP Incident Scenario",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "root_cause_service",
+    "root_cause_description",
+    "affected_services",
+    "severity",
+    "timeline_minutes",
+    "symptom_metrics",
+    "optimal_mitigation_steps"
+  ],
+  "properties": {
+    "id": { "type": "string" },
+    "name": { "type": "string" },
+    "root_cause_service": { "type": "string" },
+    "root_cause_description": { "type": "string" },
+    "affected_services": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+    "severity": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+    "timeline_minutes": { "type": "integer", "minimum": 1 },
+    "symptom_metrics": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": { "type": "number" }
+      }
+    },
+    "optimal_mitigation_steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["tool_name", "parameters"],
+        "properties": {
+          "tool_name": { "type": "string" },
+          "parameters": { "type": "object" },
+          "notes": { "type": "string" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+*.egg-info/
+dist/
+build/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+
+# Local tool configuration stays out of git
+.claude/
+.codex/
+CLAUDE.md
+AGENTS.md
+.mcp.json
+
+# Scratch output from ad-hoc runs (committed results live under results/)
+/runs/
+/workshop/gira/results/seed_*/

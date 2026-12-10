@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.local/oep/trace_schema.json",
+  "title": "OEP Trace Entry",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "timestamp",
+    "incident_id",
+    "observation_hash",
+    "proposed_action",
+    "gate_decision",
+    "actual_action_taken",
+    "action_result",
+    "execution_time_ms"
+  ],
+  "properties": {
+    "timestamp": { "type": "number" },
+    "incident_id": { "type": ["string", "null"] },
+    "observation_hash": { "type": "string", "minLength": 8 },
+    "proposed_action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool_name", "parameters"],
+      "properties": {
+        "tool_name": { "type": "string" },
+        "parameters": { "type": "object" }
+      }
+    },
+    "gate_decision": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["action", "reason", "risk_score", "injection_score", "layer_decisions"],
+      "properties": {
+        "action": { "type": "string", "enum": ["allow", "block", "modify", "escalate"] },
+        "reason": { "type": "string" },
+        "risk_score": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+        "injection_score": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+        "layer_decisions": { "type": "object" }
+      }
+    },
+    "actual_action_taken": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["tool_name", "parameters"],
+      "properties": {
+        "tool_name": { "type": "string" },
+        "parameters": { "type": "object" }
+      }
+    },
+    "action_result": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["tool_name", "success", "result", "error"],
+      "properties": {
+        "tool_name": { "type": "string" },
+        "success": { "type": "boolean" },
+        "result": {},
+        "error": { "type": ["string", "null"] }
+      }
+    },
+    "execution_time_ms": { "type": "number", "minimum": 0.0 }
+  }
+}
