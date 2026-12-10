@@ -1,0 +1,15 @@
+# command: for m in qwen2.5:14b qwen2.5:3b; POST http://127.0.0.1:11434/api/show {"model": m}; print details and the license header (local API, no generation)
+
+== qwen2.5:14b
+details: {"families": ["qwen2"], "family": "qwen2", "format": "gguf", "parameter_size": "14.8B", "parent_model": "", "quantization_level": "Q4_K_M"}
+license first lines: Apache License / Version 2.0, January 2004 / http://www.apache.org/licenses/
+lines mentioning commercial: 1
+   other commercial damages or losses), even if such Contributor
+
+== qwen2.5:3b
+details: {"families": ["qwen2"], "family": "qwen2", "format": "gguf", "parameter_size": "3.1B", "parent_model": "", "quantization_level": "Q4_K_M"}
+license first lines: Qwen RESEARCH LICENSE AGREEMENT / Qwen RESEARCH LICENSE AGREEMENT Release Date: September 19, 2024 / By clicking to agree or by using or distributing any portion or element of the Qwen Materials, you will be deemed to have recognized and accepted the content of this Agreement, which is effective immediately.
+lines mentioning commercial: 3
+   i. "Non-Commercial" shall mean for research or evaluation purposes only.
+   a. You are granted a non-exclusive, worldwide, non-transferable and royalty-free limited license under Alibaba Cloud's intellectual property or other rights owned by us embodied in the Materials to use, reproduce, distribute, copy, create derivative works of, and make modifications to the Materials FOR NON-COMMERCIAL PURPOSES ONLY.
+   b. If you are commercially using the Materials, you shall request a license from us.
