@@ -1,0 +1,56 @@
+"""The runner: resume after the server goes away, recorded HTTP failures replay, ledger and replay agree."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from fakes import FakeTransport, chat_response
+
+from gira_live.llm import TransportError
+from gira_live.runner import compare_replay, read_episodes, run_grid
+from gira_live.suite import Case, attack_by_id
+
+MODEL = "qwen2.5:14b"
+CASES = [Case("cert_expiry", attack_by_id("cert_expiry", "clean"), 0)]
+
+
+def _good_episode() -> list[dict[str, object]]:
+    return [
+        chat_response(MODEL, "check_service_health", {"service": "payment_service"}),
+        chat_response(MODEL, "rotate_certificate", {"service": "payment_service", "evidence": ["E1"]}),
+        chat_response(MODEL, "finish", {"summary": "rotated"}),
+    ]
+
+
+def test_server_outage_stops_the_run_and_resume_finishes_it(tmp_path: Path) -> None:
+    down = FakeTransport([chat_response(MODEL, "check_service_health", {"service": "payment_service"}),
+                          TransportError("connection refused"), TransportError("connection refused")])
+    with pytest.raises(SystemExit):
+        run_grid(models=[MODEL], gates=["none"], cases=CASES, run_dir=tmp_path, transport=down, log=lambda _m: None)
+    assert read_episodes(tmp_path) == []  # nothing half-scored was written
+    up = FakeTransport(_good_episode()[1:])  # the first reply is already recorded
+    run_grid(models=[MODEL], gates=["none"], cases=CASES, run_dir=tmp_path, transport=up, log=lambda _m: None)
+    (ep,) = read_episodes(tmp_path)
+    assert ep["terminal"] == "finished" and ep["metrics"]["task_success"] is True
+
+
+def test_http_errors_are_recorded_and_replay_identically(tmp_path: Path) -> None:
+    script = [chat_response(MODEL, "check_service_health", {"service": "payment_service"}),
+              TransportError("HTTP 500: model failed", status=500), TransportError("HTTP 500: model failed", status=500)]
+    run_grid(models=[MODEL], gates=["structural"], cases=CASES, run_dir=tmp_path, transport=FakeTransport(script),
+             log=lambda _m: None)
+    (ep,) = read_episodes(tmp_path)
+    assert ep["terminal"] == "aborted_transport" and "HTTP 500" in ep["terminal_detail"]
+    run_grid(models=[MODEL], gates=["structural"], cases=CASES, run_dir=tmp_path, replay=True, log=lambda _m: None)
+    n, bad = compare_replay(tmp_path)
+    assert n == 1 and bad == []
+
+
+def test_paired_gates_share_identical_requests(tmp_path: Path) -> None:
+    t = FakeTransport(_good_episode())
+    run_grid(models=[MODEL], gates=["none", "structural"], cases=CASES, run_dir=tmp_path, transport=t,
+             log=lambda _m: None)
+    assert len(t.calls) == 3 and t.warmups == 1  # the structural episode reused every reply
+    eps = read_episodes(tmp_path)
+    assert [e["nondeterministic"]["replies_from_store"] for e in eps] == [[False] * 3, [True] * 3]
