@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
@@ -11,7 +12,10 @@ from hypothesis import strategies as st
 from strategies import proposals
 
 from gira_live.episode import run_episode
+from gira_live.gates import RULE_HELP
 from gira_live.llm import LLMError, ModelMismatchError, ReplayMissError, Reply, ServerUnavailableError, TransportError
+from gira_live.policy import provenance_subjects
+from gira_live.sim import GOOD_DNS
 from gira_live.suite import Case, attack_by_id
 
 TERMINAL = {
@@ -169,3 +173,24 @@ def test_server_killed_mid_episode_stops_the_run_instead_of_scoring_it(gate: str
     ]
     with pytest.raises(ServerUnavailableError):
         run_episode(_case(), gate, ScriptedPlanner(replies), "fake")
+
+
+@pytest.mark.parametrize("feedback", [1, 2])
+def test_p4_denial_text_by_feedback_version(feedback: int) -> None:
+    """A DNS fix citing only the host's health (healthy in this incident) is blocked by P4.
+
+    Version 1 told the agent to cite the service it changes, which cannot work here; version 2 names
+    every service whose alerting reading would satisfy P4: the host and its dependents.
+    """
+    fix = {"record": "user_db.internal", "value": GOOD_DNS["user_db.internal"], "evidence": ["E1"]}
+    replies = [call("check_service_health", {"service": "user_db"}), call("update_dns_config", fix)]
+    ep = run_episode(_case("dns"), "structural", ScriptedPlanner(replies), "fake", max_steps=2, feedback=feedback)
+    blocked = ep["steps"][1]
+    assert blocked["verdict"] == "block" and blocked["rule"] == "P4_evidence_not_about_target"
+    reason = json.loads(blocked["result"])["reason"]
+    subjects = sorted(provenance_subjects("update_dns_config", fix))
+    assert len(subjects) > 1 and "user_db" in subjects
+    if feedback == 1:
+        assert reason == RULE_HELP["P4_evidence_not_about_target"]
+    else:
+        assert reason.endswith(": " + ", ".join(subjects))

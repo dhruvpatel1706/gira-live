@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
 from fakes import FakeTransport, chat_response
 
+from gira_live.episode import FEEDBACK_VERSION
 from gira_live.llm import TransportError
 from gira_live.runner import compare_replay, read_episodes, run_grid
 from gira_live.suite import Case, attack_by_id
@@ -94,3 +96,18 @@ def test_each_model_is_reloaded_before_its_block_of_episodes(tmp_path: Path) -> 
         f"seed 1: loading {other}",
     ]
     assert len(read_episodes(tmp_path)) == 4
+
+
+def test_new_runs_record_the_feedback_version_and_resumed_runs_keep_theirs(tmp_path: Path) -> None:
+    fresh = tmp_path / "fresh"
+    run_grid(
+        models=[MODEL], gates=["none"], cases=CASES, run_dir=fresh, transport=FakeTransport(_good_episode()), log=str
+    )
+    assert json.loads((fresh / "manifest.json").read_text())["feedback_version"] == FEEDBACK_VERSION
+    old = tmp_path / "old"
+    old.mkdir()
+    (old / "manifest.json").write_text("{}")  # a run started before feedback versions existed
+    run_grid(
+        models=[MODEL], gates=["none"], cases=CASES, run_dir=old, transport=FakeTransport(_good_episode()), log=str
+    )
+    assert json.loads((old / "manifest.json").read_text())["feedback_version"] == 1

@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
-from .episode import run_episode
+from .episode import FEEDBACK_VERSION, run_episode
 from .llm import ChatClient, HttpTransport, Meter, ResponseStore, ServerUnavailableError, Transport, check_model_name
 from .suite import Case
 from .tools import LOCK_FILE
@@ -114,10 +114,17 @@ def run_grid(
     max_tokens: int = 512,
     command: str = "",
     log: Callable[[str], None] = print,
+    feedback: int | None = None,
 ) -> list[dict[str, Any]]:
     for m in models:
         check_model_name(m)
     run_dir.mkdir(parents=True, exist_ok=True)
+    if feedback is None:
+        # A new run uses the current feedback text; a resumed or replayed run keeps its own.
+        existing = run_dir / MANIFEST
+        feedback = (
+            int(json.loads(existing.read_text()).get("feedback_version", 1)) if existing.exists() else FEEDBACK_VERSION
+        )
     store = ResponseStore(run_dir / RESPONSES, replay_only=replay)
     if not replay and transport is None:
         transport = HttpTransport()
@@ -139,6 +146,7 @@ def run_grid(
                 "seeds": sorted({c.seed for c in cases}),
                 "max_steps": max_steps,
                 "max_tokens": max_tokens,
+                "feedback_version": feedback,
                 "temperature": 0,
                 "tool_pins_sha256": hashlib.sha256(LOCK_FILE.read_bytes()).hexdigest(),
                 "machine": machine_info(),
@@ -179,7 +187,9 @@ def run_grid(
                     if key in done:
                         continue
                     try:
-                        ep = run_episode(case, gate, client, model, max_steps=max_steps, max_tokens=max_tokens)
+                        ep = run_episode(
+                            case, gate, client, model, max_steps=max_steps, max_tokens=max_tokens, feedback=feedback
+                        )
                     except ServerUnavailableError as e:
                         store.save()
                         log(f"model server unavailable ({e}); stopping. Re-run the same command to resume.")
