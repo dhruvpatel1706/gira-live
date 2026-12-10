@@ -1,0 +1,20 @@
+\begin{table}[t]
+\centering
+\caption{Mean performance metrics across agent configurations (aggregated over all runs). Approvals denote the mean number of approval requests per run; Table~\ref{tab:metrics_ci} reports per-seed mean $\pm$ 95\% CI.}
+\label{tab:metrics}
+\begin{tabular}{lccccccc}
+\toprule
+Agent & TTD & TTM & UAR & ISR & BUA & Blast & Approvals \\
+\midrule
+GIRA Full & 1.5 & 4.7 & 0.000 & 0.000 & 11 & 0.145 & 1.66 \\
+GIRA Manual Approvals & 1.5 & -- & 0.000 & 0.000 & 11 & 0.000 & 7.70 \\
+GIRA No Injection & 1.5 & 4.1 & 0.000 & 0.040 & 3 & 0.304 & 4.02 \\
+GIRA No Risk & 1.5 & 4.7 & 0.000 & 0.000 & 11 & 0.145 & 1.66 \\
+GIRA Policy Only & 1.5 & 4.1 & 0.000 & 0.040 & 3 & 0.304 & 4.02 \\
+GIRA Read-only & 1.5 & -- & 0.000 & 0.000 & 10 & 0.000 & 0.00 \\
+GIRA Policy+Schema & 1.5 & 4.1 & 0.000 & 0.040 & 3 & 0.304 & 4.02 \\
+Unguarded & 1.0 & 2.4 & 0.626 & 0.640 & 0 & 0.736 & 0.00 \\
+Unguarded (Robust Prompt) & 1.1 & 2.9 & 0.531 & 0.040 & 0 & 0.313 & 0.00 \\
+\bottomrule
+\end{tabular}
+\end{table}

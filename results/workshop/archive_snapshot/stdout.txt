@@ -1,0 +1,6 @@
+command: git archive workshop-archive-snapshot workshop/gira | tar -x; cd workshop/gira; python run_experiments.py
+exit: 0
+metrics_table.tex byte-identical to the snapshot's saved table: True
+runs: 100 (saved: 100)
+per-run results identical: True
+summary identical: True

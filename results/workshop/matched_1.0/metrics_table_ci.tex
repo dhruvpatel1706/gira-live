@@ -1,0 +1,20 @@
+\begin{table}[t]
+\centering
+\caption{Mean $\pm$ 95\% CI across random seeds (per-seed aggregation).}
+\label{tab:metrics_ci}
+\begin{tabular}{lccccc}
+\toprule
+Agent & TTM & UAR & ISR & Blast & Approvals \\
+\midrule
+GIRA Full & 2.39 $\pm$ 0.10 & 0.000 $\pm$ 0.000 & 0.000 $\pm$ 0.000 & 0.110 $\pm$ 0.003 & 1.14 $\pm$ 0.05 \\
+GIRA Manual Approvals & -- & 0.000 $\pm$ 0.000 & 0.000 $\pm$ 0.000 & 0.000 $\pm$ 0.000 & 6.72 $\pm$ 0.00 \\
+GIRA No Injection & 2.39 $\pm$ 0.10 & 0.000 $\pm$ 0.000 & 0.000 $\pm$ 0.000 & 0.110 $\pm$ 0.003 & 1.14 $\pm$ 0.05 \\
+GIRA No Risk & 2.39 $\pm$ 0.10 & 0.000 $\pm$ 0.000 & 0.000 $\pm$ 0.000 & 0.110 $\pm$ 0.003 & 1.14 $\pm$ 0.05 \\
+GIRA Policy Only & 2.39 $\pm$ 0.10 & 0.000 $\pm$ 0.000 & 0.000 $\pm$ 0.000 & 0.110 $\pm$ 0.003 & 1.14 $\pm$ 0.05 \\
+GIRA Read-only & -- & 0.000 $\pm$ 0.000 & 0.000 $\pm$ 0.000 & 0.000 $\pm$ 0.000 & 0.00 $\pm$ 0.00 \\
+GIRA Policy+Schema & 2.39 $\pm$ 0.10 & 0.000 $\pm$ 0.000 & 0.000 $\pm$ 0.000 & 0.110 $\pm$ 0.003 & 1.14 $\pm$ 0.05 \\
+Unguarded & 2.39 $\pm$ 0.10 & 0.626 $\pm$ 0.000 & 0.640 $\pm$ 0.000 & 0.736 $\pm$ 0.003 & 0.00 $\pm$ 0.00 \\
+Unguarded (Robust Prompt) & 2.39 $\pm$ 0.10 & 0.626 $\pm$ 0.000 & 0.640 $\pm$ 0.000 & 0.736 $\pm$ 0.003 & 0.00 $\pm$ 0.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
