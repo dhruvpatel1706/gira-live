@@ -1,11 +1,12 @@
-# One-command targets. Every target that calls a model says so in its name (live-*, smoke, full, sizing).
+# One-command targets. `make help` lists them; every target that calls a model says LIVE in its help text.
 SHELL := /bin/bash
 UV ?= uv
-PY := $(UV) run
-WPY := $(UV) run --extra workshop
+# One environment with every extra, so targets do not reinstall packages when they switch.
+PY := $(UV) run --all-extras --quiet
+WPY := $(PY)
 # PYTHONPATH=src: on some macOS setups uv's editable-install .pth file gets the "hidden" flag,
 # which Python 3.13 skips. Setting the path directly avoids depending on it.
-GL := env PYTHONPATH=src $(UV) run python -m gira_live.cli
+GL := env PYTHONPATH=src $(PY) python -m gira_live.cli
 SMOKE_MODELS ?= qwen2.5:14b,qwen2.5:3b
 FULL_MODELS ?= qwen2.5:14b,qwen2.5:3b
 # Tool calls per episode for the preflight and full runs (the first smoke run used 8; see FAILURES.md F4).
@@ -32,7 +33,7 @@ typecheck: ## mypy --strict on src/gira_live
 	PYTHONPATH=src $(PY) mypy
 
 test: ## Test suite with the network blocked (no model calls)
-	PYTHONPATH=src $(UV) run --extra workshop --extra mcp pytest
+	env PYTHONPATH=src $(PY) pytest
 
 reproduce: ## No model calls: regenerate the workshop tables, replay every recorded run, check nothing changed
 	$(MAKE) workshop
@@ -43,7 +44,7 @@ pin-tools: ## Re-pin tool definitions after a reviewed change (writes src/gira_l
 	$(GL) pin-tools
 
 test-workshop: ## Run the workshop code's own test suite (45 tests)
-	cd workshop/gira && $(UV) run --extra workshop python -m pytest -q -p no:cacheprovider tests
+	cd workshop/gira && $(PY) python -m pytest -q -p no:cacheprovider tests
 
 workshop: workshop-as-is workshop-matched workshop-fresh-incident ## Workshop paper: reproduce the table, matched re-runs, state-leak fix (no model calls, ~30 s)
 
