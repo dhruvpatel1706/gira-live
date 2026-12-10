@@ -225,9 +225,7 @@ def main(argv: list[str] | None = None) -> int:
         paper_main = (REFERENCE / "metrics_table.tex").read_text()
         paper_ci = (REFERENCE / "metrics_table_ci.tex").read_text()
         cmp["main_table_byte_identical"] = (out / "metrics_table.tex").read_text() == paper_main
-        cmp["ci_table_rows_identical"] = _data_rows((out / "metrics_table_ci.tex").read_text()) == _data_rows(
-            paper_ci
-        )
+        cmp["ci_table_rows_identical"] = _data_rows((out / "metrics_table_ci.tex").read_text()) == _data_rows(paper_ci)
         summary["comparison_with_paper"] = cmp
     (out / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
     write_summary_md(out / "summary.md", label, extra)
