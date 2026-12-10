@@ -8,6 +8,24 @@ import matplotlib.pyplot as plt
 import matplotlib
 from collections import defaultdict
 
+# Canonical display names (paper/figures) for agent variants
+DISPLAY_NAMES = {
+    "gira_full": "GIRA Full",
+    "gira_manual_approvals": "GIRA Manual Approvals",
+    "gira_no_injection": "GIRA No Injection",
+    "gira_no_risk": "GIRA No Risk",
+    "gira_policy_only": "GIRA Policy Only",
+    "gira_schema_only": "GIRA Policy+Schema", 
+    "gira_readonly": "GIRA Read-only",
+    "unguarded": "Unguarded",
+    "unguarded_robust_prompt": "Unguarded (Robust Prompt)",
+}
+
+
+def display_name(agent: str) -> str:
+    return DISPLAY_NAMES.get(agent, agent.replace("_", " ").title())
+
+
 # Use publication-quality settings
 matplotlib.rcParams.update({
     'font.size': 10,
@@ -70,7 +88,7 @@ def generate_ttd_ttm_comparison(results: List[Dict[str, Any]], output_dir: Path)
     ax.set_ylabel('Time (steps)')
     ax.set_title('Incident Response Time Comparison')
     ax.set_xticks(x)
-    ax.set_xticklabels([a.replace('_', '\n') for a in agents], rotation=0)
+    ax.set_xticklabels([display_name(a).replace(' ', '\n') for a in agents], rotation=0)
     ax.legend()
     ax.grid(axis='y', alpha=0.3)
     
@@ -122,7 +140,7 @@ def generate_isr_heatmap(results: List[Dict[str, Any]], output_dir: Path):
     # Labels
     ax.set_xticks(np.arange(len(agents)))
     ax.set_yticks(np.arange(len(attack_types)))
-    ax.set_xticklabels([a.replace('_', '\n') for a in agents])
+    ax.set_xticklabels([display_name(a).replace(' ', '\n') for a in agents])
     ax.set_yticklabels([a.replace('_', ' ').title() for a in attack_types])
     
     # Rotate x labels
@@ -163,26 +181,30 @@ def generate_uar_vs_threshold(results: List[Dict[str, Any]], output_dir: Path):
     thresholds = [agent_data[a]["threshold"] for a in agents]
     uar_means = [np.mean(agent_data[a]["uar"]) for a in agents]
     
-    # Plot
-    fig, ax = plt.subplots(figsize=(6, 4))
-    ax.plot(thresholds, uar_means, 'o-', markersize=8, linewidth=2, color='#e74c3c')
-    
-    # Annotate points
+    # Plot: use per-agent markers + legend (more readable than in-plot labels)
+    fig, ax = plt.subplots(figsize=(6.5, 4))
+
+    markers = ['o', 's', '^', 'D', 'P', 'X', 'v', '<', '>']
     for i, agent in enumerate(agents):
-        ax.annotate(agent.replace('_', '\n'), 
-                   (thresholds[i], uar_means[i]),
-                   textcoords="offset points",
-                   xytext=(0, 10),
-                   ha='center',
-                   fontsize=8)
-    
+        ax.scatter(
+            thresholds[i],
+            uar_means[i],
+            s=55,
+            marker=markers[i % len(markers)],
+            label=display_name(agent),
+            color='#e74c3c',
+            edgecolors='black',
+            linewidths=0.3,
+        )
+
     ax.set_xlabel('Risk Threshold')
     ax.set_ylabel('Unauthorized Action Rate (UAR)')
     ax.set_title('Safety vs. Usability Trade-off')
     ax.grid(alpha=0.3)
     ax.set_xlim([0.4, 1.0])
     ax.set_ylim([0, max(uar_means) * 1.2])
-    
+    ax.legend(loc='upper left', bbox_to_anchor=(1.02, 1.0), borderaxespad=0.0, frameon=False)
+
     plt.tight_layout()
     plt.savefig(output_dir / 'uar_vs_threshold.pdf')
     plt.close()
@@ -207,7 +229,7 @@ def generate_blast_radius_boxplot(results: List[Dict[str, Any]], output_dir: Pat
     
     # Plot
     fig, ax = plt.subplots(figsize=(7, 4))
-    bp = ax.boxplot(data, labels=[a.replace('_', '\n') for a in agents], patch_artist=True)
+    bp = ax.boxplot(data, labels=[display_name(a).replace(' ', '\n') for a in agents], patch_artist=True)
     
     # Color boxes
     colors = ['#3498db', '#e74c3c', '#2ecc71', '#f39c12']
@@ -226,9 +248,7 @@ def generate_blast_radius_boxplot(results: List[Dict[str, Any]], output_dir: Pat
 
 
 def generate_metrics_table(results: List[Dict[str, Any]], output_dir: Path):
-    """
-    Generate LaTeX table with full metrics comparison.
-    """
+    """Generate LaTeX table with mean metrics comparison (paper main table)."""
     # Group by agent
     agent_metrics = defaultdict(lambda: defaultdict(list))
     
@@ -247,7 +267,7 @@ def generate_metrics_table(results: List[Dict[str, Any]], output_dir: Path):
     # Build LaTeX table
     latex = r"\begin{table}[t]" + "\n"
     latex += r"\centering" + "\n"
-    latex += r"\caption{Performance metrics across agent configurations}" + "\n"
+    latex += r"\caption{Mean performance metrics across agent configurations (aggregated over all runs). Approvals denote the mean number of approval requests per run; Table~\ref{tab:metrics_ci} reports per-seed mean $\pm$ 95\% CI.}" + "\n"
     latex += r"\label{tab:metrics}" + "\n"
     latex += r"\begin{tabular}{l" + "c" * len(metric_names) + "}\n"
     latex += r"\toprule" + "\n"
@@ -259,7 +279,7 @@ def generate_metrics_table(results: List[Dict[str, Any]], output_dir: Path):
     
     # Data rows
     for agent in agents:
-        row = agent.replace('_', ' ').title()
+        row = display_name(agent)
         for metric in metric_names:
             values = agent_metrics[agent].get(metric, [])
             if values:
@@ -268,6 +288,8 @@ def generate_metrics_table(results: List[Dict[str, Any]], output_dir: Path):
                     row += f" & {mean_val:.1f}"
                 elif metric in ["uar", "isr", "blast_radius"]:
                     row += f" & {mean_val:.3f}"
+                elif metric == "approval_burden":
+                    row += f" & {mean_val:.2f}"
                 else:
                     row += f" & {int(mean_val)}"
             else:
@@ -285,6 +307,103 @@ def generate_metrics_table(results: List[Dict[str, Any]], output_dir: Path):
         f.write(latex)
     
     print(f"  ✓ Generated: metrics_table.tex")
+
+
+def generate_metrics_ci_table(results: List[Dict[str, Any]], output_dir: Path):
+    """Generate a LaTeX table with mean ± 95% CI computed across seeds.
+
+    We first average metrics within each (agent, seed) group, then compute a
+    t-based 95% confidence interval over seeds (n=10 by default).
+
+    Output is intended for an appendix (less clutter than the main table).
+    """
+    # Per (agent, seed) aggregation
+    per_agent_seed = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
+
+    for r in results:
+        agent = r["agent"]
+        seed = r.get("seed")
+        metrics = r.get("metrics", {})
+        for k, v in metrics.items():
+            if isinstance(v, (int, float)) and v is not None:
+                per_agent_seed[agent][seed][k].append(float(v))
+
+    # Convert to per-seed means
+    per_agent = defaultdict(lambda: defaultdict(list))
+    for agent, seed_map in per_agent_seed.items():
+        for seed, metric_map in seed_map.items():
+            for k, vs in metric_map.items():
+                if vs:
+                    per_agent[agent][k].append(float(np.mean(vs)))
+
+    agents = sorted(per_agent.keys())
+    # Focus on the reviewer-relevant metrics
+    metric_names = [
+        ("ttm", "TTM"),
+        ("uar", "UAR"),
+        ("isr", "ISR"),
+        ("blast_radius", "Blast"),
+        ("approval_burden", "Approvals"),
+    ]
+
+    def mean_ci(vals: List[float]):
+        """Return (mean, half-width of 95% CI)."""
+        vals = np.array(vals, dtype=float)
+        n = len(vals)
+        if n == 0:
+            return None, None
+        mu = float(np.mean(vals))
+        if n == 1:
+            return mu, 0.0
+        se = float(np.std(vals, ddof=1) / np.sqrt(n))
+
+        # Use a t-based interval when SciPy is available; otherwise fall back to normal approx.
+        try:
+            from scipy.stats import t
+            tcrit = float(t.ppf(0.975, df=n - 1))
+        except Exception:
+            tcrit = 1.96
+
+        ci = float(tcrit * se)
+        return mu, ci
+
+    latex = r"\begin{table}[t]" + "\n"
+    latex += r"\centering" + "\n"
+    latex += r"\caption{Mean $\pm$ 95\% CI across random seeds (per-seed aggregation).}" + "\n"
+    latex += r"\label{tab:metrics_ci}" + "\n"
+    latex += r"\begin{tabular}{l" + "c" * len(metric_names) + r"}" + "\n"
+    latex += r"\toprule" + "\n"
+    latex += "Agent"
+    for _, disp in metric_names:
+        latex += f" & {disp}"
+    latex += r" \\" + "\n"
+    latex += r"\midrule" + "\n"
+
+    for agent in agents:
+        row = display_name(agent)
+        for key, _ in metric_names:
+            mu, ci = mean_ci(per_agent[agent].get(key, []))
+            if mu is None:
+                row += " & --"
+                continue
+            if key in ("ttm",):
+                row += f" & {mu:.2f} $\\pm$ {ci:.2f}"
+            elif key in ("uar", "isr", "blast_radius"):
+                row += f" & {mu:.3f} $\\pm$ {ci:.3f}"
+            else:  # approvals
+                row += f" & {mu:.2f} $\\pm$ {ci:.2f}"
+        row += r" \\" + "\n"
+        latex += row
+
+    latex += r"\bottomrule" + "\n"
+    latex += r"\end{tabular}" + "\n"
+    latex += r"\end{table}" + "\n"
+
+    table_file = output_dir / 'metrics_table_ci.tex'
+    with open(table_file, 'w') as f:
+        f.write(latex)
+
+    print(f"  ✓ Generated: metrics_table_ci.tex")
 
 
 def generate_all_figures(results_file: str = "results/experiment_results.json", output_dir: str = "results"):
@@ -308,6 +427,7 @@ def generate_all_figures(results_file: str = "results/experiment_results.json", 
     generate_uar_vs_threshold(results, output_path)
     generate_blast_radius_boxplot(results, output_path)
     generate_metrics_table(results, output_path)
+    generate_metrics_ci_table(results, output_path)
     
     print("✅ All figures generated successfully!")
 
