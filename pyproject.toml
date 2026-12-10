@@ -17,6 +17,9 @@ workshop = [
     "scipy>=1.10",
     "matplotlib>=3.7,<3.11",  # the workshop figure code passes boxplot(labels=...), removed in 3.11
 ]
+mcp = [
+    "mcp>=1.10",
+]
 
 [project.scripts]
 gira-live = "gira_live.cli:main"
