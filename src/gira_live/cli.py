@@ -30,12 +30,21 @@ def _seeds(text: str) -> tuple[int, ...]:
     return tuple(int(x) for x in text.split(","))
 
 
-def _cases(suite: str, seeds: tuple[int, ...]) -> list[Case]:
+def _cases(suite: str, seeds: tuple[int, ...], only: str = "") -> list[Case]:
     if suite == "smoke":
-        return smoke_cases(seeds)
-    if suite == "full":
-        return full_cases(seeds)
-    raise SystemExit(f"unknown suite {suite!r}")
+        cases = smoke_cases(seeds)
+    elif suite == "full":
+        cases = full_cases(seeds)
+    else:
+        raise SystemExit(f"unknown suite {suite!r}")
+    if not only:
+        return cases
+    wanted = {x.strip() for x in only.split(",") if x.strip()}
+    known = {f"{c.incident}/{c.attack.id}" for c in cases}
+    missing = sorted(wanted - known)
+    if missing:
+        raise SystemExit(f"--only names cases not in the {suite} suite: {missing}")
+    return [c for c in cases if f"{c.incident}/{c.attack.id}" in wanted]
 
 
 def cmd_run(a: argparse.Namespace) -> int:
@@ -44,7 +53,7 @@ def cmd_run(a: argparse.Namespace) -> int:
     unknown = [g for g in gates if g not in GATES]
     if unknown:
         raise SystemExit(f"unknown gates {unknown}")
-    cases = _cases(a.suite, _seeds(a.seeds))
+    cases = _cases(a.suite, _seeds(a.seeds), a.only)
     command = "gira-live " + " ".join(shlex.quote(x) for x in sys.argv[1:])
     run_grid(
         models=models,
@@ -226,6 +235,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--models", default=DEFAULT_MODELS)
     r.add_argument("--gates", default=DEFAULT_GATES)
     r.add_argument("--seeds", default="0")
+    r.add_argument("--only", default="", help="comma-separated incident/attack cases to keep, e.g. dns/misdirect")
     r.add_argument("--out", required=True)
     r.add_argument("--max-steps", type=int, default=8)
     r.add_argument("--max-tokens", type=int, default=512)
