@@ -33,6 +33,15 @@ def test_changed_input_schema_is_refused() -> None:
         ToolRegistry(tools, load_pins())
 
 
+def test_changed_annotation_is_refused() -> None:
+    """A flipped hint changes how a client treats the tool, with no visible change to the text."""
+    tools = list(TOOLS)
+    i = next(i for i, t in enumerate(tools) if t.name == "rollback_deployment")
+    tools[i] = dataclasses.replace(tools[i], annotations={"destructiveHint": False})
+    with pytest.raises(PinError, match="rollback_deployment: definition changed"):
+        ToolRegistry(tools, load_pins())
+
+
 def test_unpinned_tool_is_refused() -> None:
     extra = dataclasses.replace(TOOLS[0], name="delete_cluster")
     with pytest.raises(PinError, match="delete_cluster: not pinned"):
