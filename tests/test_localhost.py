@@ -39,4 +39,3 @@ def test_cloud_tags_listed_by_the_server_are_refused() -> None:
         if name.endswith(":cloud"):
             with pytest.raises(RemoteModelError):
                 check_model_name(name)
-
