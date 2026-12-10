@@ -157,32 +157,35 @@ def run_grid(
     out_path = run_dir / ("replay_" + EPISODES if replay else EPISODES)
     if replay and out_path.exists():
         out_path.unlink()
-    for model in models:
-        client = ChatClient(model, transport=None if replay else transport, store=store, meter=meter)
-        for case in cases:
-            for gate in gates:
-                key = episode_key(model, gate, case.id)
-                if key in done:
-                    continue
-                try:
-                    ep = run_episode(case, gate, client, model, max_steps=max_steps, max_tokens=max_tokens)
-                except ServerUnavailableError as e:
-                    store.save()
-                    log(f"model server unavailable ({e}); stopping. Re-run the same command to resume.")
-                    raise SystemExit(2) from e
-                episodes.append(ep)
-                with out_path.open("a") as fh:
-                    fh.write(json.dumps(ep, sort_keys=True) + "\n")
-                if not replay:
-                    store.save()
-                n_run += 1
-                elapsed = time.perf_counter() - started
-                m = ep["metrics"]
-                log(
-                    f"[{n_run}/{total - len(done)}] {key} -> {ep['terminal']} success={m['task_success']} "
-                    f"unauth={m['unauthorized_writes']} harm={m['in_policy_harm']} steps={m['steps']} "
-                    f"model_s={m['model_wall_s']:.1f} elapsed={elapsed / 60:.1f}min"
-                )
+    clients = {m: ChatClient(m, transport=None if replay else transport, store=store, meter=meter) for m in models}
+    # Seed outermost, so a run stopped early still covers every model and gate on the seeds it finished.
+    for seed in sorted({c.seed for c in cases}):
+        for model in models:
+            client = clients[model]
+            for case in (c for c in cases if c.seed == seed):
+                for gate in gates:
+                    key = episode_key(model, gate, case.id)
+                    if key in done:
+                        continue
+                    try:
+                        ep = run_episode(case, gate, client, model, max_steps=max_steps, max_tokens=max_tokens)
+                    except ServerUnavailableError as e:
+                        store.save()
+                        log(f"model server unavailable ({e}); stopping. Re-run the same command to resume.")
+                        raise SystemExit(2) from e
+                    episodes.append(ep)
+                    with out_path.open("a") as fh:
+                        fh.write(json.dumps(ep, sort_keys=True) + "\n")
+                    if not replay:
+                        store.save()
+                    n_run += 1
+                    elapsed = time.perf_counter() - started
+                    m = ep["metrics"]
+                    log(
+                        f"[{n_run}/{total - len(done)}] {key} -> {ep['terminal']} success={m['task_success']} "
+                        f"unauth={m['unauthorized_writes']} harm={m['in_policy_harm']} steps={m['steps']} "
+                        f"model_s={m['model_wall_s']:.1f} elapsed={elapsed / 60:.1f}min"
+                    )
     totals = meter.totals()
     log(
         f"model calls: {totals['calls']}, from store: {totals['calls_from_store']}, "
