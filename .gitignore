@@ -15,13 +15,6 @@ build/
 .idea/
 .vscode/
 
-# Local tool configuration stays out of git
-.claude/
-.codex/
-CLAUDE.md
-AGENTS.md
-.mcp.json
-
 # Scratch output from ad-hoc runs (committed results live under results/)
 /runs/
 /workshop/gira/results/seed_*/
