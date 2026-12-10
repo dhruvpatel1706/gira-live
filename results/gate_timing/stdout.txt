@@ -1,0 +1,19 @@
+{
+  "calls": 307,
+  "repeats": 200,
+  "none": {
+    "p50_us": 0.25,
+    "p99_us": 0.33,
+    "decisions": 61400
+  },
+  "paper": {
+    "p50_us": 52.5,
+    "p99_us": 73.12,
+    "decisions": 61400
+  },
+  "structural": {
+    "p50_us": 0.83,
+    "p99_us": 3.38,
+    "decisions": 61400
+  }
+}

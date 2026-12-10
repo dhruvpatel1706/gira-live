@@ -1,0 +1,1 @@
+PYTHONPATH=src uv run python -m gira_live.cli bench-gate --run results/smoke --out results/gate_timing/smoke_calls.json
