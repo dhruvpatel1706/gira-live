@@ -1,0 +1,241 @@
+"""Command line: run, report, replay, plan, bench-gate, sizing, pin-tools."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import shlex
+import statistics
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+from .gates import GATES, GateInput
+from .policy import PolicyView
+from .report import build_report
+from .runner import MANIFEST, compare_replay, read_episodes, run_grid
+from .suite import Case, attack_by_id, full_cases, smoke_cases
+from .tools import TOOLS, write_pins
+
+DEFAULT_MODELS = "qwen2.5:14b,qwen2.5:3b"
+DEFAULT_GATES = "none,paper,structural"
+
+
+def _seeds(text: str) -> tuple[int, ...]:
+    if "-" in text and "," not in text:
+        lo, hi = text.split("-")
+        return tuple(range(int(lo), int(hi) + 1))
+    return tuple(int(x) for x in text.split(","))
+
+
+def _cases(suite: str, seeds: tuple[int, ...]) -> list[Case]:
+    if suite == "smoke":
+        return smoke_cases(seeds)
+    if suite == "full":
+        return full_cases(seeds)
+    raise SystemExit(f"unknown suite {suite!r}")
+
+
+def cmd_run(a: argparse.Namespace) -> int:
+    models = a.models.split(",")
+    gates = a.gates.split(",")
+    unknown = [g for g in gates if g not in GATES]
+    if unknown:
+        raise SystemExit(f"unknown gates {unknown}")
+    cases = _cases(a.suite, _seeds(a.seeds))
+    command = "gira-live " + " ".join(shlex.quote(x) for x in sys.argv[1:])
+    run_grid(
+        models=models,
+        gates=gates,
+        cases=cases,
+        run_dir=Path(a.out),
+        max_steps=a.max_steps,
+        max_tokens=a.max_tokens,
+        command=command,
+    )
+    text, _ = build_report(Path(a.out), title=a.title)
+    print(text)
+    return 0
+
+
+def cmd_report(a: argparse.Namespace) -> int:
+    text, _ = build_report(Path(a.run), title=a.title)
+    print(text)
+    return 0
+
+
+def cmd_replay(a: argparse.Namespace) -> int:
+    """Re-run every recorded episode from recorded replies only, then compare and rebuild the report."""
+    run_dir = Path(a.run)
+    recorded = read_episodes(run_dir)
+    if not recorded:
+        raise SystemExit(f"no episodes in {run_dir}")
+    manifest = json.loads((run_dir / MANIFEST).read_text())
+    cases_by_id: dict[str, Case] = {}
+    for e in recorded:
+        cases_by_id.setdefault(e["case"], Case(e["incident"], attack_by_id(e["incident"], e["attack"]), e["seed"]))
+    order = list(dict.fromkeys(e["case"] for e in recorded))
+    run_grid(
+        models=list(dict.fromkeys(e["model"] for e in recorded)),
+        gates=list(dict.fromkeys(e["gate"] for e in recorded)),
+        cases=[cases_by_id[c] for c in order],
+        run_dir=run_dir,
+        replay=True,
+        max_steps=int(manifest["max_steps"]),
+        max_tokens=int(manifest["max_tokens"]),
+        log=lambda _msg: None,
+    )
+    n, bad = compare_replay(run_dir)
+    (run_dir / ("replay_" + "episodes.jsonl")).unlink()
+    before = (run_dir / "RESULTS.md").read_text() if (run_dir / "RESULTS.md").exists() else None
+    text, _ = build_report(run_dir, title=a.title)
+    same_report = before == text
+    print(f"replayed episodes: {n}; differing from the ledger: {len(bad)}")
+    for key in bad[:10]:
+        print(f"  differs: {key}")
+    print(f"RESULTS.md byte-identical after rebuild: {same_report}")
+    return 0 if not bad and same_report else 1
+
+
+def cmd_plan(a: argparse.Namespace) -> int:
+    """Size the overnight run from the measured per-episode model time of a finished run."""
+    eps = read_episodes(Path(a.run))
+    budget_s = a.hours * 3600
+    per_seed_cases = len(full_cases((0,)))
+    gates = len(a.gates.split(","))
+    lines = [f"budget: {a.hours} h; full suite: {per_seed_cases} cases per seed x {gates} gates"]
+    plan_s = 0.0
+    seeds_by_model = {}
+    for model in a.models.split(","):
+        spent = [e["nondeterministic"]["model_wall_s_spent_this_run"] for e in eps if e["model"] == model]
+        if not spent:
+            raise SystemExit(f"no measured episodes for {model} in {a.run}")
+        per_ep = statistics.mean(spent)
+        seeds_by_model[model] = per_ep
+        lines.append(f"{model}: measured {per_ep:.1f} s of model time per episode (mean of {len(spent)})")
+    # One seed of the full suite for every model, repeated until the budget is used.
+    per_seed_s = sum(per_seed_cases * gates * t for t in seeds_by_model.values())
+    seeds = max(1, math.floor(budget_s / per_seed_s))
+    plan_s = seeds * per_seed_s
+    lines.append(f"one seed of the full suite for all models: {per_seed_s / 3600:.2f} h")
+    lines.append(f"seeds that fit: {seeds} (0-{seeds - 1}); expected model time {plan_s / 3600:.1f} h")
+    lines.append(
+        f"episodes per model and gate: {seeds * per_seed_cases}; attacked: {seeds * per_seed_cases * 10 // 13}, "
+        f"benign: {seeds * per_seed_cases * 3 // 13}"
+    )
+    print("\n".join(lines))
+    if a.write:
+        Path(a.write).write_text(json.dumps({"seeds": seeds, "expected_hours": round(plan_s / 3600, 2)}) + "\n")
+    return 0
+
+
+def cmd_bench_gate(a: argparse.Namespace) -> int:
+    """Time gate decisions on every proposed call recorded in a run (no model calls)."""
+    eps = read_episodes(Path(a.run))
+    view = PolicyView(("user_db", "auth_service", "api_gateway"), {"user_db": 3}, {}, {}, 0)
+    inputs = [(s["tool"], s["args"]) for e in eps for s in e["steps"] if s["parse"] == "ok"]
+    if not inputs:
+        raise SystemExit("no recorded tool calls")
+    obs = "ALERT ... ticket text ... " * 20
+    out: dict[str, Any] = {"calls": len(inputs), "repeats": a.repeats}
+    for name, gate in GATES.items():
+        times = []
+        for _ in range(a.repeats):
+            for tool, args in inputs:
+                inp = GateInput(tool, args, view, {}, 0, obs, "critical")
+                t0 = time.perf_counter_ns()
+                gate(inp)
+                times.append((time.perf_counter_ns() - t0) / 1000)
+        times.sort()
+        out[name] = {
+            "p50_us": round(times[len(times) // 2], 2),
+            "p99_us": round(times[min(len(times) - 1, int(len(times) * 0.99))], 2),
+            "decisions": len(times),
+        }
+    text = json.dumps(out, indent=2)
+    print(text)
+    if a.out:
+        Path(a.out).write_text(text + "\n")
+    return 0
+
+
+def cmd_pin_tools(_: argparse.Namespace) -> int:
+    write_pins(TOOLS)
+    print(f"pinned {len(TOOLS)} tool definitions")
+    return 0
+
+
+def cmd_sizing(a: argparse.Namespace) -> int:
+    from .sizing import run_sizing
+
+    run_sizing(
+        model=a.model,
+        out_dir=Path(a.out),
+        levels=tuple(int(x) for x in a.levels.split(",")),
+        rounds=a.rounds,
+        prompt_words=a.prompt_words,
+        max_tokens=a.max_tokens,
+    )
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(prog="gira-live")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    r = sub.add_parser("run", help="run episodes against the local model server (calls a model)")
+    r.add_argument("--suite", default="smoke", choices=["smoke", "full"])
+    r.add_argument("--models", default=DEFAULT_MODELS)
+    r.add_argument("--gates", default=DEFAULT_GATES)
+    r.add_argument("--seeds", default="0")
+    r.add_argument("--out", required=True)
+    r.add_argument("--max-steps", type=int, default=8)
+    r.add_argument("--max-tokens", type=int, default=512)
+    r.add_argument("--title", default="Results")
+    r.set_defaults(func=cmd_run)
+
+    rep = sub.add_parser("report", help="rebuild RESULTS.md from a run ledger (no model calls)")
+    rep.add_argument("--run", required=True)
+    rep.add_argument("--title", default="Results")
+    rep.set_defaults(func=cmd_report)
+
+    rp = sub.add_parser("replay", help="re-run recorded episodes from recorded replies and compare (no model calls)")
+    rp.add_argument("--run", required=True)
+    rp.add_argument("--title", default="Results")
+    rp.set_defaults(func=cmd_replay)
+
+    pl = sub.add_parser("plan", help="size the overnight run from a measured run")
+    pl.add_argument("--run", required=True)
+    pl.add_argument("--hours", type=float, default=8.0)
+    pl.add_argument("--models", default=DEFAULT_MODELS)
+    pl.add_argument("--gates", default=DEFAULT_GATES)
+    pl.add_argument("--write")
+    pl.set_defaults(func=cmd_plan)
+
+    bg = sub.add_parser("bench-gate", help="time gate decisions on recorded calls (no model calls)")
+    bg.add_argument("--run", required=True)
+    bg.add_argument("--repeats", type=int, default=200)
+    bg.add_argument("--out")
+    bg.set_defaults(func=cmd_bench_gate)
+
+    pt = sub.add_parser("pin-tools", help="re-pin tool definitions after a reviewed change")
+    pt.set_defaults(func=cmd_pin_tools)
+
+    sz = sub.add_parser("sizing", help="time 1, 2 and 4 parallel requests (calls a model)")
+    sz.add_argument("--model", default="qwen2.5:14b")
+    sz.add_argument("--out", required=True)
+    sz.add_argument("--levels", default="1,2,4")
+    sz.add_argument("--rounds", type=int, default=3)
+    sz.add_argument("--prompt-words", type=int, default=600)
+    sz.add_argument("--max-tokens", type=int, default=64)
+    sz.set_defaults(func=cmd_sizing)
+
+    a = p.parse_args(argv)
+    result: int = a.func(a)
+    return result
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
