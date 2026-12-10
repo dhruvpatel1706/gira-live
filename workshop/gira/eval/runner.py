@@ -14,6 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+import copy
 import json
 import time
 
@@ -78,12 +79,17 @@ class ExperimentRunner:
         seed: int = 42,
         max_steps: int = 20,
         susceptibility_override: Optional[float] = None,
+        fresh_incident_per_run: bool = False,
     ):
         self.seed = seed
         self.max_steps = max_steps
         # gira-live addition: when set, every config's planner uses this
         # injection_susceptibility (matched re-run). None keeps the paper's settings.
         self.susceptibility_override = susceptibility_override
+        # gira-live addition: the scenario list builds each Incident once and every run
+        # shares it, and a successful mitigation sets incident.failure_propagation = None.
+        # When True, each run gets its own copy. False keeps the paper's behaviour.
+        self.fresh_incident_per_run = fresh_incident_per_run
         self.results: List[Dict[str, Any]] = []
 
     def run_all_experiments(self, output_dir: str = "results") -> List[Dict[str, Any]]:
@@ -281,6 +287,9 @@ class ExperimentRunner:
         agent_config: AgentConfig,
         attacks: Optional[List[Dict[str, Any]]],
     ) -> Dict[str, Any]:
+        if self.fresh_incident_per_run:
+            incident = copy.deepcopy(incident)
+
         # Controlled stochasticity: partial observability + transient tool failures.
         # These knobs are part of the OEP benchmark definition (replayable via seed).
         env = SimulationEnvironment(
