@@ -1,0 +1,6 @@
+# command: sysctl -n hw.model; sysctl -n hw.memsize; system_profiler SPHardwareDataType | grep -E 'Model Name|Chip|Memory'
+Mac17,8
+25769803776
+Model Name: MacBook Pro
+Chip: Apple M5 Pro
+Memory: 24 GB
