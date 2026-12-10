@@ -1,0 +1,1 @@
+python workshop/reproduce.py --fresh-incident --out results/workshop/fresh_incident_matched_1.0 --susceptibility 1.0

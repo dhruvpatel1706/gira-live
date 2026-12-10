@@ -60,14 +60,22 @@ def _import_paper_code() -> tuple[Any, Any, Any]:
     return ExperimentRunner, generate_metrics_table, generate_metrics_ci_table
 
 
-def run_grid(susceptibility: float | None, seeds: list[int], log: io.StringIO) -> list[dict[str, Any]]:
-    """Run the paper's grid once per seed and return per-run records (no traces)."""
+def run_grid(
+    susceptibility: float | None, seeds: list[int], fresh_incident: bool = False
+) -> tuple[list[dict[str, Any]], str]:
+    """Run the paper's grid once per seed; return per-run records (no traces) and the runner's log."""
     experiment_runner, _, _ = _import_paper_code()
     runs: list[dict[str, Any]] = []
+    log = io.StringIO()
     with tempfile.TemporaryDirectory() as tmp:
         for seed in seeds:
             seed_dir = Path(tmp) / f"seed_{seed}"
-            runner = experiment_runner(seed=seed, max_steps=20, susceptibility_override=susceptibility)
+            runner = experiment_runner(
+                seed=seed,
+                max_steps=20,
+                susceptibility_override=susceptibility,
+                fresh_incident_per_run=fresh_incident,
+            )
             with contextlib.redirect_stdout(log):
                 runner.run_all_experiments(output_dir=str(seed_dir))
             data = json.loads((seed_dir / "experiment_results.json").read_text())
@@ -76,7 +84,8 @@ def run_grid(susceptibility: float | None, seeds: list[int], log: io.StringIO) -
                     continue
                 record["seed"] = seed
                 runs.append(record)
-    return runs
+    # The runner prints its output path; drop the random temp dir so the log is reproducible.
+    return runs, log.getvalue().replace(tmp, "<tmp>")
 
 
 def _write_gz(path: Path, inner_name: str, text: str) -> None:
@@ -171,13 +180,17 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="planner injection_susceptibility for every config (default: the paper's per-config values)",
     )
+    parser.add_argument(
+        "--fresh-incident",
+        action="store_true",
+        help="give every run its own Incident object (fixes the shared-state leak; not the paper's behaviour)",
+    )
     args = parser.parse_args(argv)
 
     out: Path = args.out
     out.mkdir(parents=True, exist_ok=True)
-    log = io.StringIO()
-    runs = run_grid(args.susceptibility, PAPER_SEEDS, log)
-    _write_gz(out / "runner_stdout.txt.gz", "runner_stdout.txt", log.getvalue())
+    runs, runner_log = run_grid(args.susceptibility, PAPER_SEEDS, fresh_incident=args.fresh_incident)
+    _write_gz(out / "runner_stdout.txt.gz", "runner_stdout.txt", runner_log)
 
     (out / "command.txt").write_text("python " + " ".join(sys.argv) + "\n")
     # Raw per-run records (the paper's runner drops traces the same way).
@@ -196,6 +209,7 @@ def main(argv: list[str] | None = None) -> int:
         "seeds": PAPER_SEEDS,
         "configs": PAPER_CONFIGS,
         "susceptibility_override": args.susceptibility,
+        "fresh_incident_per_run": args.fresh_incident,
         "runs": len(runs),
         "per_config": extra,
     }
@@ -204,7 +218,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.susceptibility is None
         else f"injection_susceptibility = {args.susceptibility} in every config"
     )
-    if args.susceptibility is None:
+    if args.fresh_incident:
+        label += ", fresh incident per run"
+    if args.susceptibility is None and not args.fresh_incident:
         cmp = compare_with_paper(runs)
         paper_main = (REFERENCE / "metrics_table.tex").read_text()
         paper_ci = (REFERENCE / "metrics_table_ci.tex").read_text()

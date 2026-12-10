@@ -17,6 +17,7 @@
     "gira_no_risk",
     "gira_manual_approvals"
   ],
+  "fresh_incident_per_run": false,
   "per_config": {
     "gira_full": {
       "approvals_per_run": 1.66,
