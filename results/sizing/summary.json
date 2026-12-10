@@ -1,0 +1,53 @@
+{
+  "levels": {
+    "1": {
+      "aggregate_gen_tok_per_s": 14.4,
+      "gen_tok_per_s_per_request_median": 24.5,
+      "prompt_tok_per_s_median": 667.6,
+      "prompt_tokens_median": 707,
+      "requests": 3,
+      "wall_s_per_request_max": 2.78,
+      "wall_s_per_request_median": 2.75
+    },
+    "2": {
+      "aggregate_gen_tok_per_s": 14.4,
+      "gen_tok_per_s_per_request_median": 26.3,
+      "prompt_tok_per_s_median": 659.6,
+      "prompt_tokens_median": 707.0,
+      "requests": 6,
+      "wall_s_per_request_max": 5.36,
+      "wall_s_per_request_median": 3.99
+    },
+    "4": {
+      "aggregate_gen_tok_per_s": 14.2,
+      "gen_tok_per_s_per_request_median": 26.8,
+      "prompt_tok_per_s_median": 617.5,
+      "prompt_tokens_median": 707.0,
+      "requests": 12,
+      "wall_s_per_request_max": 10.94,
+      "wall_s_per_request_median": 6.75
+    }
+  },
+  "loaded_models": [
+    {
+      "context_length": 32768,
+      "digest": "7cdf5a0187d5c58cc5d369b255592f7841d1c4696d45a8c8a9489440385b22f6",
+      "name": "qwen2.5:14b",
+      "size": 15230356683,
+      "size_vram": 15230356683
+    }
+  ],
+  "model": "qwen2.5:14b",
+  "ollama_version": "0.40.14",
+  "warmup": [
+    {
+      "completion_tokens": 40,
+      "eval_s": 1.478,
+      "load_s": 4.511,
+      "prompt_eval_s": 1.101,
+      "prompt_tokens": 703,
+      "tag": "warmup",
+      "wall_s": 7.334
+    }
+  ]
+}

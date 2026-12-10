@@ -1,0 +1,1 @@
+gira-live run --suite smoke --models qwen2.5:14b,qwen2.5:3b --seeds 0 --out results/smoke --title 'Smoke run'

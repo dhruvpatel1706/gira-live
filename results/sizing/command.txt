@@ -1,0 +1,1 @@
+PYTHONPATH=src uv run python -m gira_live.cli sizing --model qwen2.5:14b --out results/sizing --levels 1,2,4 --rounds 3 --prompt-words 600 --max-tokens 64
